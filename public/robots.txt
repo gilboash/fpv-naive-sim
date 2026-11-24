@@ -1,0 +1,6 @@
+# naco.fpvsim: everything public may be indexed, by search engines and AI agents alike.
+User-agent: *
+Allow: /
+Disallow: /api/
+
+Sitemap: https://bigfatdummysim.nacofpv.com/sitemap.xml

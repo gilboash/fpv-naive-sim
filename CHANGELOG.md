@@ -5,6 +5,13 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.5.2 (2026-11-24)
+
+- **Easier to find in search engines and AI assistants.** Every page has a proper
+  title and description ("free browser FPV sim", "FPV simulator on your EdgeTX
+  radio"), a preview card when shared, and the site now has `robots.txt`,
+  `sitemap.xml` and `llms.txt`. Nothing in the sim changes.
+
 ## 1.5.1 (2026-11-18)
 
 - **Watching a replay has sound too**, through the page's own sound, so the Sound
