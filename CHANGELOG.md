@@ -5,6 +5,15 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.6.0 (2026-12-14)
+
+- **New track: Wingate FRIL 2027 Race 3**, from its Velocidrone file, with its
+  scenery: the two-storey gate, two window towers (dive in through the top and
+  out the bottom of one, in the bottom and up out of the other), the hurdle,
+  nets, sheds, gazebos and trees. Three passes go *over* a gate rather than
+  through it; the OSD says OVER, DIVE, CLIMB or UNDER for those instead of a
+  gate number. Gate sizes are the track's own; scenery sizes are estimates.
+
 ## 1.5.2 (2026-11-24)
 
 - **Easier to find in search engines and AI assistants.** Every page has a proper

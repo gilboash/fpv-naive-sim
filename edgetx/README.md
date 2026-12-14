@@ -115,8 +115,8 @@ cannot be read by the importer, so they cannot be converted. Maps in
 git-ignored, for maps that should stay private: the zip build adds them when it
 is built on a machine that has them.
 
-**Credits.** Race vibes is this project's own. Macabim and the MultiGP 2024
-qualifier and micro tracks are the gate layouts of tracks designed by others,
+**Credits.** Race vibes is this project's own. Macabim, Wingate FRIL 2027
+Race 3 (`wingate-r3`) and the MultiGP 2024 qualifier and micro tracks are the gate layouts of tracks designed by others,
 converted from their Velocidrone files for practice; the sizes, directions and
 flag sides are estimates. If you made one of them and would rather it was not
 here, say so and it will be removed.

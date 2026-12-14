@@ -181,7 +181,7 @@ export class RacePanel {
     const order = [...cps.keys()].slice(1).concat(0);
     const names = order.map((i) => {
       const cp = cps[i]!;
-      return cp.kind === 'flag' ? 'flag' : cp.frame === 'none' ? 'cube' : `g${this.race.gateNumber(i)}`;
+      return cp.kind === 'flag' ? 'flag' : cp.label ? cp.label.toLowerCase() : cp.frame === 'none' ? 'cube' : `g${this.race.gateNumber(i)}`;
     });
     const hdr = el('tr');
     hdr.appendChild(el('th', undefined, 'lap'));

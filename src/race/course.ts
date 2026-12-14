@@ -39,6 +39,12 @@ export interface Gate {
    * draw a gate frame inside the cube it belongs to.
    */
   frame?: 'none';
+  /**
+   * What the OSD calls it instead of "GATE n" or "CUBE": OVER for a pass
+   * above a gate's frame, DIVE and CLIMB for a tower's window, UNDER for its
+   * base. Imported tracks have these; a gate without one is numbered.
+   */
+  label?: string;
 }
 
 /**

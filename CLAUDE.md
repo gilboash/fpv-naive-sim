@@ -1746,6 +1746,42 @@ Left out: the micro track (whoop-sized gates) and Macabim's horizontal drop-thro
 applies only to checkpoints flown the same way, since out-and-back round one pole is
 two flags at one spot; raceScenery draws such a pole once.
 
+## Wingate FRIL 2027 Race 3, with scenery (2026-12-14, web 1.6.0, NacoSim 0.8.0)
+
+Gilboa asked for this track "identical" on both apps, with a video of it flown in
+Velocidrone (`~/.claude/uploads/.../09866061-VIDEO-2026-11-30-08-11-50.mp4`, not
+in the repo). Velocidrone id 3035; plain JSON. Unlike the famous tracks it
+carries its **scenery** on the web: `tools/vd-export.ts` writes
+`src/render/vd/wingate-fril-2027-r3.ts` (course + a short scenery list: trees,
+bushes, nets, sheds, gazebos, hurdle, slab, start grid, window towers), built by
+`vdTrack()` in track.ts (in `VD_TRACKS`). The radio map is converted *from the
+built web course* (`edgetx:map --builtin "Wingate FRIL 2027 Race 3" --name
+wingate-r3`), so the two cannot diverge; its two horizontal windows are skipped.
+
+To re-export: `git worktree add <dir> velocidrone-pilot`, copy
+`measurements/velocidrone/wingate-fril-2027-race-3/track.json` (kept here, with
+its `overrides`, untracked: the layout is the designer's) into it, copy
+`tools/vd-export.ts` in, run it there. The importer exists only on that branch.
+
+What the video settled, and the exporter now encodes:
+- **`DefaultMultiGPSquareWindow` flies along -z**, against the importer's +z: in
+  the video tower A is a dive (in through the top, out of the base) and tower B a
+  climb. Set as `reverse` overrides on gates 11 and 25.
+- **`DefaultSquare` triggers have their pivot at the bottom edge**: one under a
+  tower sits at -0.02 m. A trigger standing on a gate with the same heading is an
+  **over-the-gate pass** (Velocidrone's next-gate marker sits above the gate):
+  8, 18, 27 here, each followed by a flag on the gate's post and then the gate
+  itself, i.e. over, loop round the post, through. They are centred on the gate
+  (the file has them ~1 m to one side) and start 10 cm above the top rail, so
+  flying through the gate does not count as over.
+- `Gate.label` (OVER / DIVE / CLIMB / UNDER) names such checkpoints;
+  `Race.checkpointLabel()` is now the one place the OSD, the replay video and
+  the results table get a checkpoint's name.
+
+Flag sides and directions are still the importer's shortest-lap guess, not
+checked against the video one by one. Scenery sizes are estimates (nets tile at
+5 m per unit of scale, which fits how they abut).
+
 ## Motion blur (2026-11-13, web 1.3.0)
 
 A post pass in `renderer.ts` (POST_FRAG), **medium by default** (Gilboa's call), levels in Settings -> Video

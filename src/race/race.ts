@@ -365,6 +365,20 @@ export class Race {
     return n;
   }
 
+  /**
+   * What the OSD calls a checkpoint: FLAG, GATE n, or what the course says it
+   * is (OVER, DIVE, ...), with cube openings as CUBE UP / DOWN. One function,
+   * because the live OSD and the replay video's both say it.
+   */
+  checkpointLabel(index: number): string {
+    const cp = this.course.checkpoints[index];
+    if (!cp) return '';
+    if (cp.kind === 'flag') return 'FLAG';
+    if (cp.label) return cp.label;
+    if (cp.frame === 'none') return cp.dirU ? `CUBE ${cp.dirU > 0 ? 'UP' : 'DOWN'}` : 'CUBE';
+    return `GATE ${this.gateNumber(index)}`;
+  }
+
   /** Called by the owner so crossings can be timed within the tick. */
   setDt(dt: number): void {
     this.lastDt = dt;

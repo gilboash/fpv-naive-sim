@@ -112,16 +112,8 @@ export class ReplayView {
       y += 50 * u;
       text(`LAP ${Math.min(race.lap + 1, race.laps)}/${race.laps}`, 22 * u, y, 20, '#f4b400', 700);
       y += 25 * u;
-      const cp = race.activeCheckpoint;
       const total = race.course.checkpoints.length;
-      const label =
-        cp?.kind === 'flag'
-          ? 'FLAG'
-          : cp?.frame === 'none'
-            ? cp.dirU
-              ? `CUBE ${cp.dirU > 0 ? 'UP' : 'DOWN'}`
-              : 'CUBE'
-            : `GATE ${race.gateNumber(race.next)}`;
+      const label = race.checkpointLabel(race.next);
       text(race.state === 'finished' ? 'FINISHED' : `${label}  ${race.next + 1}/${total}`, 22 * u, y, 18, '#35e07a', 700);
       y += 23 * u;
       const done = race.completed[race.completed.length - 1];

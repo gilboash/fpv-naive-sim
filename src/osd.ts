@@ -129,19 +129,11 @@ export class Osd {
     this.clock.textContent = fmt(race.time);
     this.lap.textContent = `LAP ${Math.min(race.lap + 1, race.laps)}/${race.laps}`;
 
-    const cp = race.activeCheckpoint;
     const total = race.course.checkpoints.length;
     // A cube opening is not "gate 4": the number would count checkpoints while
     // the blocks beside a gate count gates, and the two stopped agreeing when
     // the cubes went into the order. Say what the next thing actually is.
-    const label =
-      cp?.kind === 'flag'
-        ? 'FLAG'
-        : cp?.frame === 'none'
-          ? cp.dirU
-            ? `CUBE ${cp.dirU > 0 ? 'UP' : 'DOWN'}`
-            : 'CUBE'
-          : `GATE ${race.gateNumber(race.next)}`;
+    const label = race.checkpointLabel(race.next);
     this.next.textContent =
       race.state === 'finished' ? 'FINISHED' : `${label}  ${race.next + 1}/${total}`;
 

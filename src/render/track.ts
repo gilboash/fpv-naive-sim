@@ -13,6 +13,8 @@ import { MeshBuilder } from './mesh.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import { courseFromSpec, type TrackSpec } from './track-spec.ts';
 import { FAMOUS_TRACK_SPECS } from './famous-tracks.ts';
+import type { VdExport } from './vd-track.ts';
+import { wingateFril2027R3 } from './vd/wingate-fril-2027-r3.ts';
 import { flatHangar, gableHangar, industrialChimney, quonsetHangar } from './structures.ts';
 import {
   circleCourse,
@@ -1139,6 +1141,152 @@ export function trackFromSpec(spec: TrackSpec): Track {
 }
 
 /**
+ * A thin vertical panel `length` long along compass `yawDeg`, centred on
+ * (cx, cz) in render space: drawn both ways round so it shows from either
+ * side, collided as a run of boxes short enough that a diagonal one is not a
+ * large invisible wall.
+ */
+function panel(
+  m: MeshBuilder,
+  obs: Obstacle[],
+  cx: number,
+  cz: number,
+  yawDeg: number,
+  length: number,
+  y0: number,
+  y1: number,
+  colour: readonly [number, number, number],
+): void {
+  const r = (yawDeg * Math.PI) / 180;
+  // Compass yaw in render space: north is -z, east is +x.
+  const ux = Math.sin(r);
+  const uz = -Math.cos(r);
+  const ax = cx - ux * length / 2, az = cz - uz * length / 2;
+  const bx = cx + ux * length / 2, bz = cz + uz * length / 2;
+  m.bandQuad(ax, az, bx, bz, y0, y1, colour, colour);
+  m.bandQuad(bx, bz, ax, az, y0, y1, colour, colour);
+  const n = Math.max(1, Math.ceil(length / 1.5));
+  const t = 0.08;
+  for (let i = 0; i < n; i++) {
+    const x0 = ax + (bx - ax) * (i / n), z0 = az + (bz - az) * (i / n);
+    const x1 = ax + (bx - ax) * ((i + 1) / n), z1 = az + (bz - az) * ((i + 1) / n);
+    obs.push({
+      kind: 'box',
+      minNorth: north(Math.max(z0, z1) + t),
+      maxNorth: north(Math.min(z0, z1) - t),
+      minEast: east(Math.min(x0, x1) - t),
+      maxEast: east(Math.max(x0, x1) + t),
+      minUp: y0,
+      maxUp: y1,
+    });
+  }
+}
+
+const NAVY: [number, number, number] = [0.1, 0.14, 0.35];
+const WHITE: [number, number, number] = [0.94, 0.94, 0.94];
+
+/**
+ * A track exported from Velocidrone with its scenery (`tools/vd-export.ts`):
+ * the course through `raceScenery` like every race map, and the scenery from
+ * one entry each. Sizes of scenery are estimates; the checkpoints are the
+ * file's own, corrected where a flight of the track showed the importer wrong.
+ */
+function vdTrack(exp: VdExport): Track {
+  const course = exp.course;
+  return {
+    name: course.name,
+    course,
+    start: course.start,
+    build(m, obs) {
+      ground(m);
+      for (const s of exp.scenery) {
+        const cx = s.east;
+        const cz = -s.north;
+        switch (s.k) {
+          case 'tree': {
+            const trunk = s.height * 0.45;
+            m.cylinder(cx, cz, 0, trunk, 0.3, 8, 0.36, 0.27, 0.18);
+            // Two drums of canopy, the upper narrower, so it reads as a tree
+            // and not as a column. Only the trunk is solid: canopy contact
+            // would need a floating volume and the trees stand off the line.
+            m.cylinder(cx, cz, trunk * 0.8, s.height * 0.8, s.height * 0.28, 10, 0.18, 0.38, 0.14);
+            m.cylinder(cx, cz, s.height * 0.8, s.height, s.height * 0.16, 10, 0.2, 0.42, 0.16);
+            obs.push({ kind: 'cylinder', north: s.north, east: s.east, radius: 0.35, height: s.height });
+            break;
+          }
+          case 'bush':
+            m.cylinder(cx, cz, 0, s.height, s.radius, 10, 0.22, 0.4, 0.15);
+            obs.push({ kind: 'cylinder', north: s.north, east: s.east, radius: s.radius, height: s.height });
+            break;
+          case 'net':
+            panel(m, obs, cx, cz, s.yaw, s.length, 0, s.height, s.colour === 'black' ? [0.06, 0.06, 0.07] : [0.95, 0.45, 0.1]);
+            break;
+          case 'shed': {
+            // A pop-up pilots' tent: square, dark, with a lighter roof.
+            const h = 2.6;
+            solid(m, obs, cx - 1.5, 0, cz - 1.5, cx + 1.5, h, cz + 1.5, [0.16, 0.18, 0.2]);
+            m.slab(cx - 1.7, h, cz - 1.7, cx + 1.7, h + 0.15, cz + 1.7, 0.75, 0.75, 0.78);
+            break;
+          }
+          case 'gazebo': {
+            const h = 2.6;
+            for (const [dx, dz] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]] as const) {
+              m.cylinder(cx + dx, cz + dz, 0, h, 0.05, 6, 0.8, 0.8, 0.8);
+              obs.push({ kind: 'cylinder', north: north(cz + dz), east: east(cx + dx), radius: 0.08, height: h });
+            }
+            solid(m, obs, cx - 1.6, h, cz - 1.6, cx + 1.6, h + 0.25, cz + 1.6, [0.85, 0.55, 0.15]);
+            break;
+          }
+          case 'hurdle': {
+            // Banner on two legs.
+            const r = (s.yaw * Math.PI) / 180;
+            const ux = Math.sin(r), uz = -Math.cos(r);
+            for (const sg of [-1, 1]) {
+              const lx = cx + (ux * s.width * sg) / 2, lz = cz + (uz * s.width * sg) / 2;
+              m.cylinder(lx, lz, 0, s.height, 0.04, 6, ...WHITE);
+            }
+            panel(m, obs, cx, cz, s.yaw, s.width, s.height * 0.5, s.height, NAVY);
+            break;
+          }
+          case 'slab': {
+            const r = (s.yaw * Math.PI) / 180;
+            const ux = Math.sin(r), uz = -Math.cos(r);
+            const vx = -uz, vz = ux;
+            const L = s.length / 2, W = s.width / 2;
+            const p = (a: number, b: number): [number, number, number] => [cx + ux * a + vx * b, 0.012, cz + uz * a + vz * b];
+            const c: [number, number, number] = [0.5, 0.5, 0.48];
+            m.quadColored(p(-L, -W), p(-L, W), p(L, W), p(L, -W), c, c, c, c);
+            m.quadColored(p(-L, -W), p(L, -W), p(L, W), p(-L, W), c, c, c, c);
+            break;
+          }
+          case 'grid':
+            m.groundQuad(cx - 1.5, cz - 1.5, cx + 1.5, cz + 1.5, 0.02, ...TARMAC);
+            break;
+          case 'tower': {
+            // Four white posts at the corners, and the window across their tops:
+            // a navy frame round the opening the DIVE or CLIMB checkpoint names.
+            const hx = s.halfE, hz = s.halfN, top = s.up;
+            for (const [dx, dz] of [[-hx, -hz], [hx, -hz], [-hx, hz], [hx, hz]] as const) {
+              solid(m, obs, cx + dx - 0.05, 0, cz + dz - 0.05, cx + dx + 0.05, top, cz + dz + 0.05, WHITE);
+            }
+            const w = 0.25, t = 0.08;
+            solid(m, obs, cx - hx, top - t, cz - hz, cx + hx, top + t, cz - hz + w, NAVY);
+            solid(m, obs, cx - hx, top - t, cz + hz - w, cx + hx, top + t, cz + hz, NAVY);
+            solid(m, obs, cx - hx, top - t, cz - hz + w, cx - hx + w, top + t, cz + hz - w, NAVY);
+            solid(m, obs, cx + hx - w, top - t, cz - hz + w, cx + hx, top + t, cz + hz - w, NAVY);
+            break;
+          }
+        }
+      }
+      raceScenery(m, obs, course);
+    },
+  };
+}
+
+/** Velocidrone tracks with their scenery, newest race first. */
+export const VD_TRACKS: Track[] = [vdTrack(wingateFril2027R3)];
+
+/**
  * Famous tracks: Macabim and the MultiGP 2024 qualifiers, built from the
  * radio's map files (`tools/famous-tracks.ts`), so both apps fly one layout.
  */
@@ -1150,6 +1298,7 @@ export const TRACKS: Track[] = [
   circleTrack,
   oneEightyTrack,
   ...FAMOUS_TRACKS,
+  ...VD_TRACKS,
   freestyle,
   freestyleHard,
 ];

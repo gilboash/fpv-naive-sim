@@ -35,6 +35,7 @@ const TRACK_NOTES: Record<string, string> = {
   'mgp-q2024-1': 'a MultiGP 2024 qualifier track',
   'mgp-q2024-2': 'a MultiGP 2024 qualifier track',
   'mgp-q2024-3': 'a MultiGP 2024 qualifier track',
+  'wingate-r3': 'the Velocidrone track <em>Wingate FRIL 2027 Race 3</em>: over-and-through gates and two window towers',
   'mgp-micro-2024': 'the 2024 MultiGP spring micro qualifier, a small field',
 };
 const NUMBER_WORDS = ['zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'];

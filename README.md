@@ -12,7 +12,7 @@ to be right before anything else.** There are two ways to use it:
 
 A rate-mode quad with a wireframe view, gates and flags, a lap timer, gate
 beeps, a settings menu (sound, track, laps, camera tilt, your Betaflight rates)
-and eight tracks, including MultiGP qualifier courses. Tested on a **Jumper T14**
+and nine tracks, including MultiGP qualifier courses. Tested on a **Jumper T14**
 (EdgeTX 2.10, black and white), a **RadioMaster TX16S** (EdgeTX 2.11.5,
 colour) and, by other pilots, a **RadioMaster TX15** (colour) and a
 **RadioMaster Pocket** (EdgeTX 2.10, black and white); other radios are
@@ -47,7 +47,7 @@ and what changed in each release is in **[`edgetx/CHANGELOG.md`](edgetx/CHANGELO
 A ready-made zip of the same files is on the project site's `/rc` page, or build
 it here with `npm run build` (it is written to `dist/downloads/`).
 
-The track layouts of Macabim and the MultiGP 2024 qualifiers were designed by
+The track layouts of Macabim, Wingate FRIL 2027 Race 3 and the MultiGP 2024 qualifiers were designed by
 others and were converted for practice; see the credits in
 [`edgetx/README.md`](edgetx/README.md#tracks).
 
@@ -75,7 +75,9 @@ What it has:
   next-gate marker, an on-screen display, motor sound, and a fullscreen view that
   works on a phone.
 - **Famous tracks:** Macabim and the three MultiGP 2024 qualifiers, the same layouts
-  as on the radio (built from its map files by `npm run tracks:famous`).
+  as on the radio (built from its map files by `npm run tracks:famous`), and
+  Wingate FRIL 2027 Race 3 with its scenery: the stacked gate, the window towers,
+  nets and trees (`src/render/vd/`, exported by `tools/vd-export.ts`).
 - **Your own tracks**, written as plain data and kept in your browser.
 
 The long story of how each part was built and checked, including the known gaps,
@@ -131,7 +133,8 @@ discover:
 - `measurements/`: Blackbox logs and jitter runs from real hardware. Data rather
   than software, kept so the numbers in the write-up can be checked.
 - The track layouts in `edgetx/SCRIPTS/NacoSim/maps/` other than Race vibes and
-  Freestyle poles, and the web sim's copies of them (`src/render/famous-tracks.ts`):
+  Freestyle poles, and the web sim's copies of them (`src/render/famous-tracks.ts`,
+  `src/render/vd/`):
   gate layouts of tracks designed by others, converted from their Velocidrone
   files for practice. If you made one and would rather it was not here, say so
   and it will be removed.
