@@ -5,6 +5,16 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.6.1 (2026-12-17)
+
+- **Wingate FRIL 2027 Race 3 now flies as it does in Velocidrone**, checked
+  against a flight of it. Each flag counts when you fly through the zone on one
+  side of its pole, in either direction, which is how Velocidrone's flags work;
+  the next-checkpoint arrow beside the pole shows the side, with a head at each
+  end. The way out of the dive and into the climb is now the whole side of the
+  tower, and the over-the-gate passes are the real size (5.6 m wide), instead
+  of small squares to find.
+
 ## 1.6.0 (2026-12-14)
 
 - **New track: Wingate FRIL 2027 Race 3**, from its Velocidrone file, with its

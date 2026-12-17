@@ -9,7 +9,8 @@ local D2R = 0.017453292
 -- A checkpoint is { x, y, z, heading, ... }: x east, y north, z up, heading
 -- compass degrees of the direction of travel. kind 0 is an upright gate (hw,
 -- hh half width and height); kind 1 is a flag (z is the pole height, side +1
--- to pass on the right of the pole, -1 on the left, pw how far out still counts).
+-- to pass on the right of the pole, -1 on the left, pw how far out still counts;
+-- either: crossed in both directions, side then taken from the heading).
 C.DIR = "/SCRIPTS/NacoSim/maps"
 C.MAX = 80                        -- checkpoints per map: memory and frame cost
 C.keys = { "oval" }
@@ -80,7 +81,9 @@ function C.parse(text, key)
           m.gates[n] = prep({ x, y, z, h, kind = 0, hw = p5, hh = p6 })
         else
           if p5 ~= 1 and p5 ~= -1 then return nil, "flag side must be 1 or -1" end
-          m.gates[n] = prep({ x, y, z, h, kind = 1, side = p5, pw = p6 })
+          -- "both": crossed either way (Velocidrone's flags); older NacoSim
+          -- ignores the word and times it one way only
+          m.gates[n] = prep({ x, y, z, h, kind = 1, side = p5, pw = p6, either = f[8] == "both" })
         end
       end
     end
@@ -175,7 +178,7 @@ function C.update(c, x, y, z, now)
     local g = C.gates[c.nxt]
     local s0 = (c.px - g[1]) * g.nx + (c.py - g[2]) * g.ny
     local s1 = (x - g[1]) * g.nx + (y - g[2]) * g.ny
-    if s0 < 0 and s1 >= 0 then
+    if (s0 < 0 and s1 >= 0) or (g.either and s0 > 0 and s1 <= 0) then
       local f = s0 / (s0 - s1)
       local cx, cy, cz = c.px + (x - c.px) * f, c.py + (y - c.py) * f, c.pz + (z - c.pz) * f
       local across = (cx - g[1]) * g.ax + (cy - g[2]) * g.ay

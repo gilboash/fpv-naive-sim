@@ -418,6 +418,10 @@ do
   local left = C.parse("nacosim-map 1\nf 0 30 6 0 -1 4\n", "t")
   C.gates = left.gates
   check("flag: side -1 passes on the left", pass(-2, 1) and not pass(2, 1))
+  local both = C.parse("nacosim-map 1\nf 0 30 6 0 1 4 both\n", "t")
+  C.gates = both.gates
+  check("flag: 'both' parses", both.gates[1].either == true and m.gates[1].either == false)
+  check("flag: 'both' counts either way, on the same side of the pole", pass(2, 1) and pass(2, -1) and not pass(-2, -1) and not pass(-2, 1))
   -- coming at the pole from the side: crossing its line at a shallow angle, from the east
   C.gates = m.gates
   local function sideways(angleDeg)

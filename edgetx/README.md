@@ -95,14 +95,16 @@ one record per line, `#` starts a comment:
     name Race vibes
     start <x east> <y north> <heading deg>
     g <x> <y> <z> <heading> <half width> <half height>       an upright gate
-    f <x> <y> <pole height> <heading> <side 1|-1> <pass width>   a flag
+    f <x> <y> <pole height> <heading> <side 1|-1> <pass width> [both]   a flag
 
 Metres, x east, y north, z up; heading is the compass direction of travel
 through the checkpoint. Gate sizes in a map are the real ones; NacoSim makes
 gates 25% bigger. Flags are forgiving: NacoSim doubles a flag's pass width
 (`C.FLAG_SCALE`) and lets you clip the wrong side of the pole by a metre
 (`C.FLAG_GRACE`). A flag with side `1` is passed on the **right** of the
-pole, `-1` on the left. Lap one starts at the first checkpoint, and a lap ends
+pole, `-1` on the left. With `both` the flag counts crossed either way, on
+the same side of the pole (the side is taken from the heading): that is how
+Velocidrone's flags work. Lap one starts at the first checkpoint, and a lap ends
 when you pass it again. Up to 80 checkpoints per map.
 
 Tracks from the web sim (or a Velocidrone import) are converted with

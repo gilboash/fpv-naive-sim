@@ -60,7 +60,7 @@ export function convert(course: Course, displayName: string): Converted {
       lines.push(`g ${r1(cp.east)} ${r1(cp.north)} ${r1(cp.up)} ${heading(cp.dirN, cp.dirE)} ${r1(cp.halfWidth)} ${r1(cp.halfHeight)}`);
     } else {
       flags++;
-      lines.push(`f ${r1(cp.east)} ${r1(cp.north)} ${r1(cp.height)} ${heading(cp.dirN, cp.dirE)} ${cp.side} ${r1(cp.passWidth)}`);
+      lines.push(`f ${r1(cp.east)} ${r1(cp.north)} ${r1(cp.height)} ${heading(cp.dirN, cp.dirE)} ${cp.side} ${r1(cp.passWidth)}${cp.either ? ' both' : ''}`);
     }
   });
   return { text: lines.join('\n') + '\n', gates, flags, skipped };

@@ -1052,13 +1052,18 @@ function buildFlagMarker(flag: Flag): MeshData {
   const tip: [number, number, number] = [cx + dx * 1.3, y, cz + dz * 1.3];
   const tail: [number, number, number] = [cx - dx * 1.3, y, cz - dz * 1.3];
   bar(m, tail, tip, 0.07, MARK_DIM);
-  for (const s of [-1, 1]) {
-    const back: [number, number, number] = [
-      tip[0] - dx * 0.6 + rx * 0.45 * s,
-      y,
-      tip[2] - dz * 0.6 + rz * 0.45 * s,
-    ];
-    bar(m, back, tip, 0.07, MARK);
+  // A flag crossed either way gets a head at both ends.
+  const heads: [[number, number, number], number][] = [[tip, 1]];
+  if (flag.either) heads.push([tail, -1]);
+  for (const [end, way] of heads) {
+    for (const s of [-1, 1]) {
+      const back: [number, number, number] = [
+        end[0] - dx * 0.6 * way + rx * 0.45 * s,
+        y,
+        end[2] - dz * 0.6 * way + rz * 0.45 * s,
+      ];
+      bar(m, back, end, 0.07, MARK);
+    }
   }
   return m.build();
 }

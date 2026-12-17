@@ -4,6 +4,12 @@ The version is in **Settings > Info** and at the top of the logs
 (`LOGS/nacosim.csv`), and is the number in the zip's file name. When you report
 something, say which one you have.
 
+## 0.8.1
+- **Wingate R3 fixed to fly as it does in Velocidrone**: its flags count
+  crossed either way on the side the track sets (a new optional `both` word on
+  a map's flag line; older versions ignore it), the tower bases are the whole
+  side of the tower, and the three over-the-gate passes are their real size.
+
 ## 0.8.0
 - **New track: Wingate R3** (Wingate FRIL 2027 Race 3, from its Velocidrone
   file). 29 checkpoints, with three passes *over* a gate (drawn as a gate above

@@ -42,6 +42,9 @@ const chrome = spawn(
     // without this the context stays suspended for want of a gesture the
     // check cannot make, so every sound assertion would pass vacuously.
     '--autoplay-policy=no-user-gesture-required',
+    // The graph still runs muted (the sound checks read it, not the speakers),
+    // and an unmuted run plays motor noise through the Mac's speakers.
+    '--mute-audio',
     'about:blank',
   ],
   { stdio: 'ignore' },

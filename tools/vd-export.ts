@@ -14,11 +14,15 @@
  *    centre: on Wingate FRIL 2027 Race 3 the trigger under a window tower sits at
  *    -0.02 m, which read as centred would be half under the grass. A trigger
  *    standing on top of a gate's frame is an "over the gate" pass (Velocidrone's
- *    next-gate marker sits above the gate there): it is centred on the gate and
- *    starts above the top rail, so flying through the gate does not count as
- *    flying over it.
+ *    next-gate marker sits above the gate there): it starts above the top rail,
+ *    so flying through the gate does not count as flying over it. It is 2 m
+ *    square at scale 1 (the importer assumed 1 m), and one at a tower's foot
+ *    is fitted to that side of the tower: the dive's exit is the whole face.
  *  - **A square window on four posts is a tower**: the opening is snapped to the
  *    posts, and its direction (dive or climb) comes from the importer's override.
+ *  - **A flag (DefaultMGP4MFlag) is a zone on its local +x side of the pole,
+ *    crossed along its local z either way** (the importer guessed a direction
+ *    and side by shortest lap; the flight showed otherwise, 2026-12-17).
  *
  * Writes a TypeScript module (the flight checks run under plain Node, which
  * cannot import JSON without a bundler) and the course JSON that
@@ -79,6 +83,15 @@ imported.table.forEach((row, i) => {
     // base, and the pole is drawn from the ground up to its top.
     const p = toNEU(obj.trans.pos);
     cp.height = r1(Math.max(0, p[2]) + 4 * (obj.trans.scale[1] / 100));
+    // Velocidrone's flag is a zone beside the pole on its local +x side,
+    // crossed along its local z either way (read off a flight of Wingate R3:
+    // the next-gate marker sits beside the pole on that side, and the pilot
+    // passes through it both ways). Local +x is the right of local +z here,
+    // so that is side +1 with dir = local z. The importer's shortest-lap guess
+    // at direction and side is replaced.
+    const fwd = axis(obj.trans.rot, [0, 0, 1]);
+    const len = Math.hypot(fwd[0], fwd[1]) || 1;
+    Object.assign(cp, { dirN: fwd[0] / len, dirE: fwd[1] / len, side: 1, either: true });
     return;
   }
   if (row.prefab === 'DefaultMultiGPSquareWindow') {
@@ -103,10 +116,16 @@ imported.table.forEach((row, i) => {
     // the ground is refused by the track check (and cannot be flown anyway).
     const base = Math.max(0.3, toNEU(obj.trans.pos)[2]);
     const g = cp as Gate;
-    const top0 = toNEU(obj.trans.pos)[2] + s[2];
+    // DefaultSquare is 2 m square at scale 1, not the importer's 1 m: the one
+    // under a window tower is then exactly the tower's side (3.9 x 3.1 m
+    // against 3.8 x 3.07). At 1 m the exits and over-the-gate passes were
+    // small squares a pilot had to find, which Velocidrone does not have.
+    g.halfWidth *= 2;
+    const top0 = toNEU(obj.trans.pos)[2] + 2 * s[2];
     g.up = (base + top0) / 2;
     g.halfHeight = (top0 - base) / 2;
-    // Is it standing on a gate with the same direction? Then it is "over".
+    // Is it standing on a gate with the same direction? Then it is "over"
+    // (Velocidrone's next-gate marker sits above the gate there).
     const under = cps.find(
       (o, j) =>
         j !== i && o.kind === 'gate' && o.frame !== 'none' && !o.dirU &&
@@ -118,13 +137,30 @@ imported.table.forEach((row, i) => {
       // opening; clear it by 10 cm.
       const rail = under.up + under.halfHeight + 2 * under.halfWidth * 0.065 + 0.1;
       const top = Math.max(top0, rail + 1.8);
-      Object.assign(g, { north: under.north, east: under.east, halfWidth: under.halfWidth, up: (rail + top) / 2, halfHeight: (top - rail) / 2 });
+      // Keep the file's position: at its real size (5.6 m) the trigger spans the
+      // gate from the post with the flag on it to well past the other post,
+      // and stops at that flag, so the over pass and the flag do not overlap.
+      Object.assign(g, { up: (rail + top) / 2, halfHeight: (top - rail) / 2 });
       cp.label = 'OVER';
     } else {
       cp.label = 'UNDER';
     }
   }
 });
+
+// A trigger at the foot of a window tower is that tower's side: fit it to the
+// side, between the posts and under the window, so the exit of a dive (or the
+// way into a climb) is the whole face and never a hole cut in it.
+for (const cp of cps) {
+  if (cp.kind !== 'gate' || cp.label !== 'UNDER') continue;
+  const t = towers.find((w) => Math.hypot(w.north - cp.north, w.east - cp.east) < Math.max(w.halfE, w.halfN) + 1);
+  if (!t) continue;
+  const alongE = Math.abs(cp.dirN) > Math.abs(cp.dirE); // the face runs east-west
+  const half = (alongE ? t.halfE : t.halfN) - 0.25;
+  const top = t.up - 0.1, bottom = 0.3;
+  if (alongE) cp.east = t.east; else cp.north = t.north;
+  Object.assign(cp, { halfWidth: half, up: (top + bottom) / 2, halfHeight: (top - bottom) / 2 });
+}
 
 // Centre on the checkpoints, as the other famous tracks are.
 let minN = Infinity, maxN = -Infinity, minE = Infinity, maxE = -Infinity;

@@ -69,12 +69,22 @@ export interface Flag {
   dirN: number;
   dirE: number;
   /**
-   * Which side the pole must be on. +1 means you pass to the left of the
-   * direction of travel (the pole on your right), -1 the other way.
+   * Which side of the pole you pass on. +1 means you pass to the RIGHT of the
+   * direction of travel (the pole on your left), -1 the other way: the test
+   * is `across * side > 0` with across positive to the right. (This comment
+   * said the opposite until 2026-12-17; the code was always the truth.)
    */
   side: 1 | -1;
   /** How far past the pole still counts, measured across the direction. */
   passWidth: number;
+  /**
+   * Crossed either way. Velocidrone's flags are a zone beside the pole, on
+   * one side of it, that counts whichever way you fly through it (worked out
+   * from a flight of Wingate FRIL 2027 Race 3). With this set, dirN/dirE only
+   * define the line and which side is `side`: the zone is to the right of
+   * dirN/dirE when side is +1, whichever way you cross it.
+   */
+  either?: boolean;
 }
 
 export type Checkpoint = Gate | Flag;

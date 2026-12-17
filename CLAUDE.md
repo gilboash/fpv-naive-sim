@@ -1778,9 +1778,24 @@ What the video settled, and the exporter now encodes:
   `Race.checkpointLabel()` is now the one place the OSD, the replay video and
   the results table get a checkpoint's name.
 
-Flag sides and directions are still the importer's shortest-lap guess, not
-checked against the video one by one. Scenery sizes are estimates (nets tile at
-5 m per unit of scale, which fits how they abut).
+**Corrected 2026-12-17 (web 1.6.1, NacoSim 0.8.1)** after Gilboa found the
+directions "really wrong", by reading the video at 4-8 fps and rendering our sim
+from the same viewpoints (a pose-shot variant of tools/web-shot.mjs):
+- **Velocidrone's next-gate marker turns red when you approach from the wrong
+  side.** That is the way to read a gate's direction off a video. Every gate
+  checked was right.
+- **A flag (DefaultMGP4MFlag) is a zone on its local +x side of the pole,
+  counted crossed along its local z either way** (the marker sits beside the
+  pole on that side; flags 16 and 17 are crossed the same way with opposite
+  local z). `Flag.either` in course.ts, `both` on the radio's flag line. The
+  loops pilots fly round flags come from ordering: a flag coplanar with its gate
+  is crossed before the gate on the first pass, so it needs a second.
+- **DefaultSquare is 2 m at scale 1**: the trigger under a tower is then exactly
+  its side. UNDER is fitted to the tower face; OVER keeps the file's position
+  (5.6 m wide, it stops at the flag on the gate's post).
+Scenery sizes are estimates (nets tile at 5 m per unit of scale). The 2D map
+the user checked is `measurements/velocidrone/wingate-fril-2027-race-3/sim-map.png`
+(untracked, with the track file).
 
 ## Motion blur (2026-11-13, web 1.3.0)
 

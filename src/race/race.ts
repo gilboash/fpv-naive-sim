@@ -277,14 +277,17 @@ export class Race {
   private testFlag(flag: Flag, n: number, e: number): number | null {
     const before = (this.prevN - flag.north) * flag.dirN + (this.prevE - flag.east) * flag.dirE;
     const after = (n - flag.north) * flag.dirN + (e - flag.east) * flag.dirE;
-    if (!(before < 0 && after >= 0)) return null;
+    const forward = before < 0 && after >= 0;
+    const back = flag.either === true && before > 0 && after <= 0;
+    if (!forward && !back) return null;
 
     const span = after - before;
     const f = span === 0 ? 0 : -before / span;
     const cn = this.prevN + (n - this.prevN) * f;
     const ce = this.prevE + (e - this.prevE) * f;
 
-    // Positive across is to the right of the direction of travel.
+    // Positive across is to the right of dirN/dirE (the direction of travel,
+    // unless the flag is crossed either way and this pass is the back way).
     const across = -(cn - flag.north) * flag.dirE + (ce - flag.east) * flag.dirN;
     if (across * flag.side <= 0) return null;
     if (Math.abs(across) > flag.passWidth) return null;
