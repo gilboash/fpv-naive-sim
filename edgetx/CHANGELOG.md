@@ -4,6 +4,10 @@ The version is in **Settings > Info** and at the top of the logs
 (`LOGS/nacosim.csv`), and is the number in the zip's file name. When you report
 something, say which one you have.
 
+## 0.8.2
+- **Wingate R3 is more forgiving**: wider flag zones and taller over-the-gate
+  passes, as on the web sim 1.6.2.
+
 ## 0.8.1
 - **Wingate R3 fixed to fly as it does in Velocidrone**: its flags count
   crossed either way on the side the track sets (a new optional `both` word on

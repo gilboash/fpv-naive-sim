@@ -5,6 +5,13 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.6.2 (2026-12-17)
+
+- **Wingate R3 is more forgiving.** A flag counts anywhere within 8 m of its
+  pole on the marked side (was 4 m), so you fly past the arrow, not across it.
+  The over-the-gate passes count up to 8 m above the gate (was about 4 m). The
+  arrow stays beside the pole.
+
 ## 1.6.1 (2026-12-17)
 
 - **Wingate FRIL 2027 Race 3 now flies as it does in Velocidrone**, checked

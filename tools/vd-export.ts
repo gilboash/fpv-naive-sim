@@ -91,7 +91,9 @@ imported.table.forEach((row, i) => {
     // at direction and side is replaced.
     const fwd = axis(obj.trans.rot, [0, 0, 1]);
     const len = Math.hypot(fwd[0], fwd[1]) || 1;
-    Object.assign(cp, { dirN: fwd[0] / len, dirE: fwd[1] / len, side: 1, either: true });
+    // 8 m out from the pole, not the importer's 4: pilots reported having to
+    // fly across the arrow itself. The arrow marks the side, not the line.
+    Object.assign(cp, { dirN: fwd[0] / len, dirE: fwd[1] / len, side: 1, either: true, passWidth: 8 });
     return;
   }
   if (row.prefab === 'DefaultMultiGPSquareWindow') {
@@ -136,7 +138,9 @@ imported.table.forEach((row, i) => {
       // The frame is drawn with a rail of radius halfWidth * 0.065 above the
       // opening; clear it by 10 cm.
       const rail = under.up + under.halfHeight + 2 * under.halfWidth * 0.065 + 0.1;
-      const top = Math.max(top0, rail + 1.8);
+      // Anywhere up to 8 m above the rail counts: an over pass is "above the
+      // gate", not a window in the air to find.
+      const top = Math.max(top0, rail + 8);
       // Keep the file's position: at its real size (5.6 m) the trigger spans the
       // gate from the post with the flag on it to well past the other post,
       // and stops at that flag, so the over pass and the flag do not overlap.

@@ -1793,6 +1793,9 @@ from the same viewpoints (a pose-shot variant of tools/web-shot.mjs):
 - **DefaultSquare is 2 m at scale 1**: the trigger under a tower is then exactly
   its side. UNDER is fitted to the tower face; OVER keeps the file's position
   (5.6 m wide, it stops at the flag on the gate's post).
+- **Loosened the same day (web 1.6.2, NacoSim 0.8.2)** after testers said you
+  had to fly across the arrow itself: flags count 8 m out from the pole (the
+  arrow stays within 2.6 m of it), OVER up to 8 m above the rail.
 Scenery sizes are estimates (nets tile at 5 m per unit of scale). The 2D map
 the user checked is `measurements/velocidrone/wingate-fril-2027-race-3/sim-map.png`
 (untracked, with the track file).

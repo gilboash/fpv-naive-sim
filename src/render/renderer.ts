@@ -1043,7 +1043,8 @@ function buildFlagMarker(flag: Flag): MeshData {
   // Right of the direction of travel, in render space.
   const rx = flag.dirN;
   const rz = flag.dirE;
-  const off = flag.passWidth * 0.6 * flag.side;
+  // Near the pole whatever the zone's width: it marks the side to pass on.
+  const off = Math.min(flag.passWidth * 0.6, 2.6) * flag.side;
   const cx = flag.east + rx * off;
   const cz = -flag.north + rz * off;
   const y = Math.max(2.0, flag.height * 0.75);

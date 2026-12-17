@@ -33,7 +33,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 1,
     "dirE": 0,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -64,7 +64,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 1,
     "dirE": 0,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -75,7 +75,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 0,
     "dirE": -1,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -96,18 +96,18 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 1,
     "dirE": 0,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
     "kind": "gate",
     "north": -3.3,
     "east": 9.9,
-    "up": 7.06,
+    "up": 9.04,
     "dirN": -1,
     "dirE": 0,
     "halfWidth": 2.8,
-    "halfHeight": 2.01,
+    "halfHeight": 4,
     "frame": "none",
     "label": "OVER"
    },
@@ -119,7 +119,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": -1,
     "dirE": 0,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -195,7 +195,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 0.65,
     "dirE": 0.76,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -206,18 +206,18 @@ export const wingateFril2027R3: VdExport = {
     "dirN": -0.76,
     "dirE": -0.66,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
     "kind": "gate",
     "north": -17.9,
     "east": -22,
-    "up": 4.7,
+    "up": 6.57,
     "dirN": 0,
     "dirE": -1,
     "halfWidth": 2.81,
-    "halfHeight": 2.12,
+    "halfHeight": 4,
     "frame": "none",
     "label": "OVER"
    },
@@ -229,7 +229,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 0,
     "dirE": -1,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -250,7 +250,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": -1,
     "dirE": 0,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -261,7 +261,7 @@ export const wingateFril2027R3: VdExport = {
     "dirN": -0.82,
     "dirE": 0.57,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
@@ -307,18 +307,18 @@ export const wingateFril2027R3: VdExport = {
     "dirN": 0,
     "dirE": -1,
     "side": 1,
-    "passWidth": 4,
+    "passWidth": 8,
     "either": true
    },
    {
     "kind": "gate",
     "north": -22,
     "east": 17.2,
-    "up": 4.57,
+    "up": 6.57,
     "dirN": 0,
     "dirE": -1,
     "halfWidth": 2.8,
-    "halfHeight": 1.99,
+    "halfHeight": 4,
     "frame": "none",
     "label": "OVER"
    },
