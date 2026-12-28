@@ -5,6 +5,11 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.6.3 (2026-12-28)
+
+- A small link to naco.media.box, nacofpv's FPV video project, at the top
+  right of every page beside the Race Drones logo, and in every footer.
+
 ## 1.6.2 (2026-12-17)
 
 - **Wingate R3 is more forgiving.** A flag counts anywhere within 8 m of its

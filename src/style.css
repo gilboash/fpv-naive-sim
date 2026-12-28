@@ -25,12 +25,24 @@ body {
    a flex row and `margin-left: auto` on the partner logo is what keeps it there
    whatever the pills say. */
 .brand { display: flex; align-items: center; gap: 10px; }
+/* The right of the header: a small link to the sister project, naco.media.box,
+   then Race Drones. The wrapper takes the margin-left: auto. */
+.header-right { display: flex; align-items: center; gap: 14px; margin-left: auto; }
 #partner-logo {
   height: 36px;
   width: auto;
-  margin-left: auto;
   opacity: 0.92;
 }
+.sister-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  color: var(--dim);
+  text-decoration: none;
+}
+.sister-link:hover { color: inherit; }
+.sister-link img { width: 22px; height: 22px; border-radius: 50%; }
 .version { font: 500 11px var(--mono); color: var(--dim); letter-spacing: 0; }
 h2 .version { font-size: 12px; vertical-align: middle; }
 #brand-logo {
@@ -912,3 +924,8 @@ button.confirm {
 .replay-fly { display: inline-flex; align-items: center; gap: 6px; }
 .replay-rec { color: #ff6b6b; font-weight: 700; font-variant-numeric: tabular-nums; }
 a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; background: #1f6f3f; color: #fff; text-decoration: none; font-weight: 600; }
+
+/* On a phone the words push Race Drones off the screen: the round logo alone. */
+@media (max-width: 600px) {
+  .sister-link span { display: none; }
+}
