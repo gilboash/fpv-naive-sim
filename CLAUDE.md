@@ -1694,6 +1694,8 @@ with `dist`. Verify a live deployment with `node tools/rc-check.mjs <url>`.
 
 ## Deployed on the Optiplex (2026-11-11)
 
+**Superseded 2026-12-29: see "The site runs on Cloudflare" below.** Kept for the way back.
+
 The sim runs on the Dell OptiPlex that also hosts the portal (`naco-portal`,
 `genius-invester`): `DELL@192.168.7.195`, **key login, PowerShell** (not cmd).
 It lives in `C:\services\fpvsim` (`dist`, `serve.py`, `admin.py`, `Dockerfile`,
@@ -1730,11 +1732,15 @@ serving and nothing was lost: keep it that way (build before `docker rm`).
 The deployed zip is whatever the Mac built, and it was verified byte-identical to
 `dist/downloads` here; all seven tracks ship (the maps are tracked in git).
 
-## A second copy on Cloudflare (2026-12-29)
+## The site runs on Cloudflare (2026-12-29)
 
-Gilboa: no more depending on the box and the tunnel, "on a separate address
-sim.nacofpv.com so that the existing one is unaffected". Everything is in `cloudflare/`
-(its README has the commands); the sim's source and the Optiplex deploy are untouched.
+**https://bigfatdummysim.nacofpv.com is a Cloudflare Worker now; deploy with
+`npm run deploy` in `cloudflare/`** (its README has the rest, and the way back). Gilboa
+wanted no more dependence on the box and the tunnel. It was built and tried on
+sim.nacofpv.com, which still works, and then the main address and all the records were
+moved. The two sim containers on the Optiplex are stopped, not removed; everything else
+there, and the tunnel, is in use by other things. **Do not run `deploy-windows.sh`**: it
+would start the old copy again, which nobody would see.
 
 - **Pages never go through the Worker.** A Worker-first path answers 429 once the daily
   limit is used up; a file is always served. So visits are reported by the page
@@ -1745,15 +1751,14 @@ sim.nacofpv.com so that the existing one is unaffected". Everything is in `cloud
   repository is public; the password is what protects it. Gilboa chooses it through a
   one-time link, so it is never in a chat or a log. The slow hash runs in the browser: the
   free plan allows a Worker 10 ms.
-- The two sites have **separate records**, and pilots' settings do not carry over.
-- **Not switched yet** (Gilboa, 2026-12-29): the Optiplex stays the main site until
-  sim.nacofpv.com has been flown with a real radio. How to switch is in `cloudflare/README.md`.
+- The main address is a **route over the tunnel's DNS record**, which therefore has to
+  stay, though nothing goes through the tunnel.
 - Adding up is in SQL; checked against `admin.py` on the real data (77 pilots, 236
   sessions): 1 row of 1,259 differed, by rounding half a second.
 - `npm run check` there runs locally. Opening the live site in a browser adds to its
   records; `rc-check` adds only downloads marked as bots.
-- Cloudflare adds its own analytics script to every page of the domain, on both sites: a
-  dashboard setting, not our code.
+- Cloudflare adds its own analytics script to every page of the domain: a dashboard
+  setting, not our code.
 
 ## Famous tracks on the web (2026-11-13, web 1.2.0)
 

@@ -6,8 +6,8 @@ scene, race mode, and the known gaps. It used to be the README; the short
 README is [`../README.md`](../README.md), and the working notes for day-to-day
 changes are in [`../CLAUDE.md`](../CLAUDE.md).
 
-Two caveats. The hosting sections near the end predate the move to the Optiplex:
-the current deployment is in `CLAUDE.md` ("Deployed on the Optiplex"). And the
+Two caveats. The hosting sections near the end are history:
+the site runs on Cloudflare, see `cloudflare/README.md`. And the
 status line below is from the M2 days; the radio part (NacoSim for EdgeTX) is in
 [`../edgetx/README.md`](../edgetx/README.md).
 

@@ -1,8 +1,8 @@
 # The site on Cloudflare
 
-https://sim.nacofpv.com, running beside the one on the Optiplex
-(https://bigfatdummysim.nacofpv.com) since 2026-12-29. No tunnel, no Docker, no machine
-at home. The two are deployed separately and keep separate records.
+https://bigfatdummysim.nacofpv.com has run from here since 2026-12-29, and
+https://sim.nacofpv.com, where it was tried out, is the same Worker and the same
+records. Nothing at home is involved: no tunnel, no Docker, no Optiplex.
 
 | Part | What it is |
 |---|---|
@@ -38,14 +38,20 @@ two. Replacing `VISITOR_SALT` makes every earlier visitor count as a new one.
 files and count towards neither, so running out stops the statistics, the radio download
 and the video until midnight UTC, and never the sim.
 
-## If this becomes the main address
+## The move from the Optiplex, and the way back
 
-- **Settings are kept per address** (localStorage): radio setup, rates, map. Moving the
-  old address onto this Worker keeps them; sending people to the new one does not.
-- The old address is a tunnel record in DNS; it has to be deleted before the Worker can
-  have it (`routes` in `wrangler.jsonc`).
-- The records on the box can be imported: `sessions.jsonl` through `cleanReport`, newest
-  per session, and `events.jsonl` as it is. Put the box's `data/.salt` in `VISITOR_SALT`
-  first, or its visitors will not match the ones here.
-- `canonical`, `og:url`, `robots.txt`, `sitemap.xml` and `llms.txt` name the old address,
-  on purpose, so that search engines do not see two copies.
+- **The main address is a route on top of the tunnel's DNS record** (`wrangler.jsonc`).
+  Cloudflare will not make a custom domain of a name that has a record already, and a
+  route needs none changed. **The record has to stay.** Deleting the tunnel's entry for
+  this name can take it along, and then the address is gone.
+- To be rid of the tunnel's entry: delete it and its DNS record, change the route to
+  `{ "pattern": "bigfatdummysim.nacofpv.com", "custom_domain": true }`, and deploy
+  straight away. The site is down in between.
+- To go back: `docker start fpvsim fpvsim-admin` on the Optiplex, take the route out,
+  deploy. The box's records end at the move; the stats page's "sessions" and "visits and
+  downloads" links give the same two files with everything in them.
+- The box's records were imported on the day (1,264 visits and downloads, 238 sessions)
+  and the totals compared with `tools/admin.py`: equal. `VISITOR_SALT` is the box's
+  `data/.salt`, so visitors from before are recognised.
+- Settings are kept per address (localStorage), which is why the address moved here
+  rather than the pilots.

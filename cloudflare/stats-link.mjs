@@ -12,7 +12,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-export const SITE = 'https://sim.nacofpv.com';
+export const SITE = 'https://bigfatdummysim.nacofpv.com';
 
 /** The two secrets and the link that goes with them. */
 export function newLink(site = SITE) {

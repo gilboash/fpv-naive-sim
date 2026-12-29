@@ -1,11 +1,10 @@
 /**
- * Puts the site on Cloudflare at sim.nacofpv.com.
+ * Puts the site on Cloudflare, at the addresses in wrangler.jsonc.
  *
  *   npm run deploy              build, test here, deploy, test there
  *   npm run deploy -- --dry-run stop before anything leaves this machine
  *
- * It does not touch the Optiplex; ../deploy-windows.sh does that one. A deploy
- * replaces the Worker and the files in one step. `npx wrangler rollback` goes
+ * A deploy replaces the Worker and the files in one step. `npx wrangler rollback` goes
  * back to the one before (the database is not part of that).
  */
 import { execFileSync } from 'node:child_process';

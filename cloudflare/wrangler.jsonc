@@ -5,8 +5,15 @@
   "main": "src/worker.ts",
   "compatibility_date": "2026-12-01",
 
-  // Reachable at this address only: no workers.dev copy, no preview addresses.
-  "routes": [{ "pattern": "sim.nacofpv.com", "custom_domain": true }],
+  // Reachable at these addresses only: no workers.dev copy, no preview addresses.
+  // The first is the one everybody has. It is a route and not a custom domain because
+  // its DNS record belongs to the tunnel to the Optiplex, which is what the address
+  // falls back to if this line is taken out. The record has to stay: without it there
+  // is no address for the route to sit on. Nothing goes through the tunnel meanwhile.
+  "routes": [
+    { "pattern": "bigfatdummysim.nacofpv.com/*", "zone_name": "nacofpv.com" },
+    { "pattern": "sim.nacofpv.com", "custom_domain": true }
+  ],
   "workers_dev": false,
   "preview_urls": false,
 

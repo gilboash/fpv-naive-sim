@@ -1,4 +1,8 @@
 #!/bin/bash
+# NOT THE LIVE SITE since 2026-12-29: that is on Cloudflare, `npm run deploy` in
+# cloudflare/. This starts the old copy again, which no visitor would see; it is
+# kept for going back (cloudflare/README.md).
+#
 # Deploy fpvsim to the Optiplex (C:\services\fpvsim).
 #
 # The Mac builds; the Optiplex only serves. It has no Node and needs none: the
