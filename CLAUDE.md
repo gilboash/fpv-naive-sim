@@ -1689,7 +1689,7 @@ went out twice with different contents (first with two tracks, then with seven)
 because this was skipped; 0.7.1 is the fix. The page, the zip name and the Info
 screen all follow `S.APP`; `check:rc` asserts the page and the zip name agree.
 `serve.py` needed `.zip` in its MIME table (Windows registry trap again).
-Deploy is the usual `deploy-windows.sh`: it builds on the Mac, so the zip comes
+Deploy is the usual `npm run deploy` in `cloudflare/`: it builds on the Mac, so the zip comes
 with `dist`. Verify a live deployment with `node tools/rc-check.mjs <url>`.
 
 ## Deployed on the Optiplex (2026-11-11)
@@ -1735,7 +1735,8 @@ The deployed zip is whatever the Mac built, and it was verified byte-identical t
 ## The site runs on Cloudflare (2026-12-29)
 
 **https://bigfatdummysim.nacofpv.com is a Cloudflare Worker now; deploy with
-`npm run deploy` in `cloudflare/`** (its README has the rest, and the way back). Gilboa
+`npm run deploy` in `cloudflare/`** ("Releasing a change" in its README has every step, and
+the way back). Pushing to GitHub does not update the site. Gilboa
 wanted no more dependence on the box and the tunnel. It was built and tried on
 sim.nacofpv.com, which still works, and then the main address and all the records were
 moved. The two sim containers on the Optiplex are stopped, not removed; everything else
@@ -2018,7 +2019,7 @@ The web sim has release numbers from 1.0.0: `version` in `package.json`, injecte
 has `data-web-version` (the `/web` header, the front page), and sent as `version` in
 session reports beside `build`. **Release rule, as for NacoSim:** whenever what is
 deployed changes, bump the version and add an entry to `CHANGELOG.md` (the radio app
-keeps its own in `edgetx/CHANGELOG.md`). All three pages share one header: Breaking
+keeps its own in `edgetx/CHANGELOG.md`); the whole release is in `cloudflare/README.md`. All three pages share one header: Breaking
 Carbon left of the title, Race Drones (`src/assets/race-drones.png`, from the media
 box portal's `static/race_drones.png`) hard right.
 

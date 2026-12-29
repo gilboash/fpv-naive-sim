@@ -106,10 +106,11 @@ lua edgetx/test/sizes.lua    # the whole tool on seven screen sizes, mono and co
 | `public/nacosim/` | the pictures on the radio page, drawn from the sim's own screens |
 | `tools/` | the checks, the server (`serve.py`) and its stats page (`admin.py`), the map converter |
 | `docs/` | the development write-up |
-| `CLAUDE.md` | working notes: decisions, traps and how it is deployed |
+| `cloudflare/` | the live site: the Worker, its database, and how to deploy |
+| `CLAUDE.md` | working notes: decisions and traps |
 
-`./deploy-windows.sh` deploys to the box that hosts the site (it has a dry-run
-mode); how that box is set up is in `CLAUDE.md`.
+The site runs on Cloudflare. How to release a change, step by step, is in
+[`cloudflare/README.md`](cloudflare/README.md); pushing here does not update it.
 
 ## Status
 

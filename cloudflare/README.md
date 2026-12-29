@@ -11,9 +11,38 @@ records. Nothing at home is involved: no tunnel, no Docker, no Optiplex.
 | `src/auth.ts`, `src/stats.ts` | the stats page, `tools/admin.py` for the database, behind a password |
 | D1 database `fpvsim` | `migrations/`: one row per session, one per visit or download |
 
-## Doing things
+## Releasing a change
 
-Run these in this folder, after `npm install` once. `wrangler login` signs a machine in.
+**Pushing to GitHub does not update the site.** Only step 4 does.
+
+1. **Make the change and test it.** `npm run check:flight` for the flight model and maps;
+   `npm run dev`, then `npm run check:browser` and `npm run check:touch`, for anything on
+   the page. Never point those two at the live site: they would add test flights to the
+   statistics.
+2. **Give it a number.** The web sim: `version` in `../package.json` and an entry in
+   `../CHANGELOG.md`. The radio package, if anything in its zip changed: `S.APP` in
+   `../edgetx/SCRIPTS/NacoSim/settings.lua` and an entry in `../edgetx/CHANGELOG.md`.
+   One number never means two different things.
+3. **Commit**, so that the build stamp in the session reports names a real commit.
+4. **Deploy**, in this folder: `npm run deploy`. It stops at the first thing that fails,
+   and nothing is live until the tests here have passed. Both addresses change together,
+   within a minute or two; the radio package goes with them.
+5. **Look at it**: the new number is in the header of
+   https://bigfatdummysim.nacofpv.com/web.
+6. **Push** to `main`.
+
+If it turns out bad: `npx wrangler rollback`, in this folder, puts the version before back.
+Changing the database is a new file in `migrations/`; the deploy applies it, and a rollback
+does not undo it.
+
+On a new machine, first: `npm install` in the repository and again in this folder, then sign
+in to Cloudflare with only what is needed:
+
+    npx wrangler login --scopes account:read user:read workers:write workers_scripts:write workers_routes:write d1:write zone:read
+
+## Other commands
+
+In this folder:
 
 - `npm run deploy` — type-check, build, test here, deploy, test the live site.
   `npm run deploy -- --dry-run` stops before anything leaves this machine.
