@@ -25,3 +25,7 @@ build/
 # ships in the zip; a .map file put here instead stays out of git, and the zip
 # build adds it when it is present on the machine doing the build.
 /edgetx/maps-local/
+
+# The build for Cloudflare (cloudflare/build.mjs) and its local state.
+/dist-cloudflare/
+.wrangler/

@@ -9,7 +9,7 @@ and only 5180, so this port has no route from the internet whatever it binds —
 and that is the entire protection, because there is no password on this page.
 
     --host 127.0.0.1   (default) the box only; reach it from elsewhere with
-                       ssh -L 5181:127.0.0.1:5181 gilboash@hotmail.com@192.168.7.54
+                       ssh -L 5181:127.0.0.1:5181 <windows-user>@192.168.7.54
     --host 0.0.0.0     also the local network, so http://192.168.7.54:5181/
                        works from any machine in the house — and from anything
                        else on that network, guest wifi included. Chosen

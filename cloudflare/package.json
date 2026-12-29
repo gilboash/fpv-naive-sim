@@ -1,0 +1,17 @@
+{
+  "name": "fpvsim-cloudflare",
+  "private": true,
+  "type": "module",
+  "description": "The site on Cloudflare: static files, a small Worker and a D1 database. See README.md.",
+  "scripts": {
+    "build": "node build.mjs",
+    "check": "node check.mjs",
+    "typecheck": "tsc -p .",
+    "deploy": "node deploy.mjs",
+    "stats-link": "node stats-link.mjs"
+  },
+  "devDependencies": {
+    "node": "22.24.0",
+    "wrangler": "4.177.0"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  // The Cloudflare copy of the site. README.md says what each part is for.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "fpvsim",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+
+  // Reachable at this address only: no workers.dev copy, no preview addresses.
+  "routes": [{ "pattern": "sim.nacofpv.com", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+
+  "assets": {
+    "directory": "../dist-cloudflare",
+    "binding": "ASSETS",
+    "not_found_handling": "none",
+    // Only these go through the Worker. The pages and the sim must not: a
+    // Worker-first path answers 429 once the daily limit is used up, while a
+    // plain file is always served. Anything that is not a file (the stats page,
+    // a wrong address) reaches the Worker by itself.
+    "run_worker_first": ["/api/*", "/downloads/*", "/nacosim/demo.mp4"]
+  },
+
+  "d1_databases": [
+    { "binding": "DB", "database_name": "fpvsim", "database_id": "fc712bc0-cb2b-4495-b95e-e1d122eab217", "migrations_dir": "migrations" }
+  ],
+
+  // Per address and minute.
+  "ratelimits": [
+    { "name": "API_LIMIT", "namespace_id": "5180", "simple": { "limit": 60, "period": 60 } },
+    { "name": "LOGIN_LIMIT", "namespace_id": "5181", "simple": { "limit": 6, "period": 60 } }
+  ],
+
+  // Request logs hold visitors' addresses, and the front page says none are kept.
+  "observability": { "enabled": false }
+
+  // Secrets (never in this file; `npm run stats-link` and the README):
+  //   VISITOR_SALT, SESSION_KEY, STATS_PATH, SETUP_TOKEN_HASH
+}

@@ -1337,7 +1337,7 @@ usage view is now the `ADMIN_BIND` line in `docker-fpvsim.bat`. Setting it to
 `127.0.0.1` puts it back to the box alone, reached with a forward:
 
 ```
-ssh -L 5181:127.0.0.1:5181 gilboash@hotmail.com@192.168.7.54
+ssh -L 5181:127.0.0.1:5181 <windows-user>@192.168.7.54
 # then http://127.0.0.1:5181/
 ```
 
