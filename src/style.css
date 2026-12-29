@@ -966,15 +966,12 @@ a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; ba
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
 }
-.touch-zone { position: absolute; bottom: 0; width: 50%; height: 78%; touch-action: none; }
-.touch-zone.l { left: 0; }
-.touch-zone.r { right: 0; }
 .touch-gimbal {
   position: absolute;
   bottom: 18px;
   width: var(--g);
   height: var(--g);
-  pointer-events: none;
+  touch-action: none;
   border-radius: 16%;
   border: 1.5px solid rgba(219, 227, 238, 0.5);
   background:
@@ -987,6 +984,7 @@ a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; ba
 .touch-gimbal.held { border-color: #f4b400; }
 .touch-knob {
   position: absolute;
+  pointer-events: none;
   width: 34%;
   height: 34%;
   border-radius: 50%;
@@ -1050,6 +1048,16 @@ a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; ba
 .fpv-stage.touch-live .osd-brand { right: 68px; top: 24px; font-size: 14px; }
 .fpv-stage.touch-live .osd-armwarn { top: 24%; font-size: 18px; }
 .fpv-stage.touch-live .fpv-exit { visibility: hidden; }
+
+/* Real full screen, which is Android: Chrome puts "swipe to exit full screen"
+   over the bottom middle, exactly on ARM and RESET (Galaxy S24, 2026-12-29). They
+   join START RACE in the top row there. Apple devices use the pinned page and
+   have no such message, so there they stay between the sticks. */
+@media (orientation: landscape) {
+  .fpv-stage.touch-live:fullscreen .touch-acts { top: 12px; bottom: auto; left: auto; right: calc(50% - 32px); transform: none; }
+  .fpv-stage.touch-live:fullscreen .touch-acts .touch-btn { height: 44px; font-size: 14px; }
+  .fpv-stage.touch-live:fullscreen .touch-race { left: calc(50% + 42px); transform: none; }
+}
 
 @media (orientation: portrait) {
   .touch-acts { bottom: calc(var(--g) + 40px); }

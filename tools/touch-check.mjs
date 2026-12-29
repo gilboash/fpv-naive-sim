@@ -76,6 +76,10 @@ const f = (o) => Object.entries(o).map(([k, v]) => `${k} ${typeof v === 'number'
 try {
   await send('Runtime.enable');
   await send('Page.enable');
+  // Chrome grants full screen only to a focused window, and the page then falls
+  // back to the pinned one, so without this the Android path is never tested.
+  await send('Page.bringToFront');
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
   console.log('\n\x1b[1mOn a computer\x1b[0m');
   await screen(1280, 800, false);
@@ -116,18 +120,46 @@ try {
   const ready = await ev(`(() => ({ enter: getComputedStyle(document.querySelector('.touch-enter')).display, live: globalThis.__fpvsim.touch.live,
     hint: getComputedStyle(document.getElementById('touch-hint')).display, box: document.getElementById('touch-enabled').checked }))()`);
   check('one tap turns it on, here and in Settings', ready.enter !== 'none' && ready.hint === 'none' && ready.box === true && ready.live === false);
-  await ev(`document.querySelector('.touch-enter').click()`);
-  await sleep(700);
+  // A real tap: a scripted click is refused full screen and quietly tests the fallback.
+  await ev(`document.querySelector('.touch-enter').scrollIntoView({ block: 'center' })`);
+  await sleep(100);
+  await tap('.touch-enter');
+  await sleep(900);
   const g = await ev(`(() => { const r = (s) => { const b = document.querySelector(s).getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom }; };
     return { live: globalThis.__fpvsim.touch.live, w: innerWidth, h: innerHeight, L: r('.touch-gimbal.l'), R: r('.touch-gimbal.r'), acts: r('.touch-acts'), osd: r('.osd-bl'), race: r('.touch-race'),
       small: getComputedStyle(document.querySelector('.fpv-overlay')).display }; })()`);
   check('tapping the picture goes full screen with the sticks live', g.live === true, `${g.w} x ${g.h}`);
   check('one stick in each bottom corner, same height', g.L.t === g.R.t && g.L.b === g.R.b && Math.abs(g.L.l - (g.w - g.R.r)) < 1 && g.h - g.L.b < 30, `tops ${g.L.t.toFixed(0)}, sides ${g.L.l.toFixed(0)} and ${(g.w - g.R.r).toFixed(0)} px`);
-  check('the small stick view is gone, and nothing covers a stick', g.small === 'none' && g.osd.b <= g.L.t && g.acts.l > g.L.r && g.acts.r < g.R.l, `readout ends ${g.osd.b.toFixed(0)}, stick starts ${g.L.t.toFixed(0)}`);
+  check('the small stick view is gone, and nothing covers a stick', g.small === 'none' && g.osd.b <= g.L.t && g.acts.b < g.L.t, `readout ends ${g.osd.b.toFixed(0)}, stick starts ${g.L.t.toFixed(0)}`);
+
+  check('and it is the real full screen, as on Android', await ev(`document.fullscreenElement === globalThis.__fpvsim.scene.stage`));
+  // At the narrowest phone worth flying on, since that is where a row runs out.
+  await screen(640, 360, true);
+  await sleep(200);
+  const row = await ev(`['.osd-bl', '.touch-arm', '.touch-reset', '.touch-race', '.osd-brand', '.touch-exit'].map((s) => { const b = document.querySelector(s).getBoundingClientRect(); return [b.left, b.right, b.bottom]; })`);
+  check('Android: every button is in the top row, clear of the browser message and of each other',
+    row.every((b, n) => b[2] < 90 && (n === 0 || b[0] >= row[n - 1][1])), row.map((b) => `${b[0].toFixed(0)}-${b[1].toFixed(0)}`).join(', '));
+  await screen(792, 386, true);
+  await sleep(200);
 
   const L = await centre('.touch-gimbal.l');
   const R = await centre('.touch-gimbal.r');
   const travel = (g.L.r - g.L.l) * 0.4;
+  // Everything outside the two squares is dead: above one, and between them.
+  for (const [where, x, y] of [['above the left square', L.x, g.L.t - 12], ['between the squares', g.w / 2, L.y], ['above the right one', R.x, g.R.t - 12]]) {
+    await fingers('touchStart', [{ x, y, id: 1 }]);
+    await fingers('touchMove', [{ x: x + 40, y: y - 40, id: 1 }]);
+    await sleep(60);
+    const dead = await input();
+    check(`a finger ${where} does nothing`, dead.t === 0 && dead.r === 0 && dead.p === 0 && dead.y === 0);
+    await fingers('touchEnd', []);
+  }
+  await fingers('touchStart', [{ x: g.R.l + 6, y: R.y, id: 1 }]);
+  await fingers('touchMove', [{ x: g.R.l + 6 - travel, y: R.y, id: 1 }]);
+  await sleep(60);
+  const slid = await input();
+  check('one that lands inside and slides out keeps its hold', slid.r < -0.6, f(slid));
+  await fingers('touchEnd', []);
   await tap('.touch-arm');
   check('ARM arms', await ev(`globalThis.__fpvsim.flight.sim.armed`));
   await fingers('touchStart', [{ ...L, id: 1 }]);
@@ -203,9 +235,11 @@ try {
     await s.toggleFullscreen(); await new Promise((r) => setTimeout(r, 300)); const out = t.live;
     Object.defineProperty(navigator, 'vendor', { configurable: true, get: () => 'Apple Computer, Inc.' }); t.setEnabled(true);
     await s.toggleFullscreen(); await new Promise((r) => setTimeout(r, 300));
-    return { out, live: t.live, css: s.stage.classList.contains('pseudo-fullscreen') && !document.fullscreenElement }; })()`);
+    return { out, live: t.live, css: s.stage.classList.contains('pseudo-fullscreen') && !document.fullscreenElement,
+      between: (() => { const r = (q) => document.querySelector(q).getBoundingClientRect(); const a = r('.touch-acts'); return a.left > r('.touch-gimbal.l').right && a.right < r('.touch-gimbal.r').left && a.bottom === r('.touch-gimbal.l').bottom; })() }; })()`);
   check('closing full screen puts the sticks away', apple.out === false);
   check('iPhone and iPad: pinned over the page, still live', apple.live && apple.css);
+  check('with ARM and RESET between the sticks', apple.between);
   await tap('.touch-exit');
   await sleep(200);
   check('and the ✕ closes it', (await ev(`globalThis.__fpvsim.touch.live || document.body.classList.contains('fullscreen-locked')`)) === false);

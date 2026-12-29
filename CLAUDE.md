@@ -1921,12 +1921,17 @@ Agreed over a flyable mockup first. `src/touch-sticks.ts` (DOM), `src/touch-math
   while live, or a bound switch with no radio would disarm every tick.
 - **The gimbal pictures never move and a landing thumb changes nothing**; the stick
   moves as far as the thumb does. Jumping to the thumb changes throttle in the air.
+- **Only the squares react** (Gilboa, 1.7.1; it was most of each half). A finger that
+  landed inside is captured and may slide out: letting go there would drop the turn.
 - **Turn speed is inverted through the rate curve**: 70% of the stick is about 40%
   of the rate. **Throttle has its own curve** (`softThrottle`), touch only: hover is
   14%, which was 20 px off the stop at 0.8 m/s of climb per pixel.
 - **On Apple devices it always uses the CSS full screen** (`scene.cssFullscreen`):
   iPad's real one closes on a downward swipe, which is also throttle down. That is
   from knowledge of iPadOS, not tested on one.
+- **Android has a browser message over the bottom middle** when full screen opens, so
+  with real full screen, sideways, ARM and RESET go in the top row (1.7.1). A page
+  cannot move or see that message, and headless Chrome does not draw it.
 - Buttons act on `pointerdown`: with a thumb on each stick, iOS makes no click from
   a third finger. The ✕ acts on `pointerup`, so the lift does not hit the page.
 

@@ -310,26 +310,27 @@ export class TouchSticks {
   }
 
   private buildSide(which: 'l' | 'r'): Side {
-    const zone = el('div', `touch-zone ${which}`);
+    // The square is the whole touch area: a finger landing outside it does nothing.
+    // One that lands inside is captured, so it can slide out and still hold on.
     const gimbal = el('div', `touch-gimbal ${which}`);
     const knob = el('div', 'touch-knob');
     gimbal.append(knob);
-    this.layer.append(zone, gimbal);
+    this.layer.append(gimbal);
     const side: Side = { stick: new ThumbStick(), gimbal, knob };
     const { stick } = side;
-    zone.addEventListener('pointerdown', (e) => {
-      if (stick.pointer !== null) return; // a second finger on the same side
-      zone.setPointerCapture(e.pointerId);
+    gimbal.addEventListener('pointerdown', (e) => {
+      if (stick.pointer !== null) return; // a second finger on the same stick
+      gimbal.setPointerCapture(e.pointerId);
       stick.down(e.pointerId, e.clientX, e.clientY);
       this.paint(side);
     });
-    zone.addEventListener('pointermove', (e) => {
+    gimbal.addEventListener('pointermove', (e) => {
       if (e.pointerId !== stick.pointer) return;
       stick.move(e.clientX, e.clientY);
       this.paint(side);
     });
     for (const t of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
-      zone.addEventListener(t, (e) => {
+      gimbal.addEventListener(t, (e) => {
         if (e.pointerId !== stick.pointer) return;
         stick.up();
         this.paint(side);

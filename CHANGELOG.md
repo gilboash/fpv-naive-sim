@@ -5,6 +5,13 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.7.1 (2026-12-29)
+
+- **Touch sticks on Android**: ARM and RESET are in the top row, beside START
+  RACE. Between the sticks they were under Chrome's own full-screen message.
+- **Touch sticks react only inside their squares.** They used to react across most
+  of each half of the screen. A thumb can still slide out once it has landed.
+
 ## 1.7.0 (2026-12-29)
 
 - **Touch sticks**, for phones and tablets with no radio: two sticks on the
