@@ -5,6 +5,15 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.7.0 (2026-12-29)
+
+- **Touch sticks**, for phones and tablets with no radio: two sticks on the
+  picture, ARM, RESET and START RACE. Off until you turn it on, from the line on
+  *Go fly* or in Settings; then tap the picture to fly. Throttle stays where you
+  leave it and everything else centres. A thumb moves far less than a gimbal, so
+  full stick turns at 70% of your rates (settable) and hover sits about a third
+  of the way up. Nothing changes on a computer, or with it off.
+
 ## 1.6.3 (2026-12-28)
 
 - A small link to naco.media.box, nacofpv's FPV video project, at the top

@@ -1,7 +1,7 @@
 {
   "name": "fpvsim",
   "private": true,
-  "version": "1.6.3",
+  "version": "1.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --port 5180",
@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "check:flight": "node --experimental-strip-types tools/flight-check.ts",
     "check:browser": "node tools/browser-check.mjs",
+    "check:touch": "node tools/touch-check.mjs",
     "replay": "node --experimental-strip-types tools/replay.ts",
     "tracks:famous": "node --experimental-strip-types tools/famous-tracks.ts",
     "identify": "node --experimental-strip-types tools/identify.ts",

@@ -148,10 +148,7 @@ export class FlightAudio {
    * keypress and also called directly by the toggle, which is itself a gesture.
    */
   attachGesture(): void {
-    const once = (): void => {
-      if (this.enabled) this.ensure();
-      if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
-    };
+    const once = (): void => this.gesture();
     globalThis.addEventListener('pointerdown', once);
     globalThis.addEventListener('keydown', once);
     // A tab in the background gets its rAF throttled to a crawl, which would
@@ -161,6 +158,12 @@ export class FlightAudio {
       if (document.visibilityState === 'hidden') void this.ctx.suspend();
       else void this.ctx.resume();
     });
+  }
+
+  /** The pilot did something, so the browser will let sound start now. */
+  gesture(): void {
+    if (this.enabled) this.ensure();
+    if (this.ctx && this.ctx.state === 'suspended') void this.ctx.resume();
   }
 
   setEnabled(on: boolean): void {

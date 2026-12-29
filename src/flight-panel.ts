@@ -369,7 +369,7 @@ export class FlightPanel {
     this.setStatus('disarmed');
   }
 
-  private toggleArm(): void {
+  toggleArm(): void {
     if (this.sim.armed) this.disarm();
     else this.tryArm();
   }

@@ -58,6 +58,10 @@
       <div id="panel-fly" class="panel" role="tabpanel">
       <section id="scene">
         <h2>Sim</h2>
+        <div id="touch-hint" class="touch-hint" hidden>
+          <span>No radio? Fly with your thumbs.</span>
+          <button id="touch-turn-on" type="button">Turn on touch sticks</button>
+        </div>
         <div id="scene-view"></div>
         <div id="race-panel"></div>
         <div id="flight-live"></div>
@@ -80,6 +84,33 @@
         <em>Instruments &rarr; 2 · Rates</em>, and fly on <em>Go fly</em>
         (throttle down, then <kbd>A</kbd> to arm).
       </p>
+
+      <section id="touch" hidden>
+        <h2>Touch sticks</h2>
+        <p class="hint">
+          Two sticks on the picture, for a phone or tablet with no radio. Turn this on, go to
+          <em>Go fly</em> and tap the picture. Throttle stays where you leave it; everything
+          else centres when you let go. While this is on, a plugged-in radio is ignored.
+          They follow the <em>Stick mode</em> below.
+        </p>
+        <div class="row">
+          <label><input type="checkbox" id="touch-enabled" /> Fly with touch sticks</label>
+          <label>Stick size
+            <select id="touch-size">
+              <option value="small">Small</option>
+              <option value="medium" selected>Medium</option>
+              <option value="large">Large</option>
+            </select>
+          </label>
+          <label>Turn speed at full stick
+            <select id="touch-speed">
+              <option value="1">Your rates</option>
+              <option value="0.7" selected>70% of your rates</option>
+              <option value="0.45">45% of your rates</option>
+            </select>
+          </label>
+        </div>
+      </section>
 
       <section id="device">
         <h2>1 · Device</h2>

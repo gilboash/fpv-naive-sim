@@ -509,6 +509,9 @@ export class SceneView {
     return 'css';
   }
 
+  /** Use the CSS fallback even where the browser has the real thing. Set by touch sticks. */
+  cssFullscreen = false;
+
   async toggleFullscreen(): Promise<void> {
     const d = document as Document & {
       webkitFullscreenElement?: Element;
@@ -524,7 +527,8 @@ export class SceneView {
     }
 
     try {
-      if (this.fullscreenKind === 'native') await this.stage.requestFullscreen();
+      if (this.cssFullscreen) this.setPseudoFullscreen(true);
+      else if (this.fullscreenKind === 'native') await this.stage.requestFullscreen();
       else if (this.fullscreenKind === 'webkit') await e.webkitRequestFullscreen?.();
       else this.setPseudoFullscreen(true);
     } catch {

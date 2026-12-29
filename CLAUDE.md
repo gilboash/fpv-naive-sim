@@ -1905,6 +1905,31 @@ Things that must stay true:
   a `SoundCues` on `run.cues`, only while playing and never during a seek jump forward
   (`JUMP_TICKS`), so skipped events stay silent.
 
+## Touch sticks (2026-12-29, web 1.7.0)
+
+Gilboa: fly with thumbs where there is no USB, "only on mobile and not seen unless
+you switch a button", because the sim is heavily used and nothing else may change.
+Agreed over a flyable mockup first. `src/touch-sticks.ts` (DOM), `src/touch-math.ts`
+(no DOM, in flight-check), `npm run check:touch` (needs `npm run dev`).
+
+- **`touch` in main.ts is null unless the main pointer is a finger**, so on a
+  computer nothing is built. On a phone it is off by default (`fpvsim.touch.v1`);
+  the line on Go fly and the Settings switch turn it on.
+- **One hook in the tick**: after the radio's commands and the no-link zeroing,
+  before the arm switch. `live` = on + full screen + page in front; losing any of
+  them is a lost link, so the existing failsafe disarms. The arm switch is skipped
+  while live, or a bound switch with no radio would disarm every tick.
+- **The gimbal pictures never move and a landing thumb changes nothing**; the stick
+  moves as far as the thumb does. Jumping to the thumb changes throttle in the air.
+- **Turn speed is inverted through the rate curve**: 70% of the stick is about 40%
+  of the rate. **Throttle has its own curve** (`softThrottle`), touch only: hover is
+  14%, which was 20 px off the stop at 0.8 m/s of climb per pixel.
+- **On Apple devices it always uses the CSS full screen** (`scene.cssFullscreen`):
+  iPad's real one closes on a downward swipe, which is also throttle down. That is
+  from knowledge of iPadOS, not tested on one.
+- Buttons act on `pointerdown`: with a thumb on each stick, iOS makes no click from
+  a third finger. The ✕ acts on `pointerup`, so the lift does not hit the page.
+
 ## Web releases (2026-11-13)
 
 The web sim has release numbers from 1.0.0: `version` in `package.json`, injected as

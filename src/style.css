@@ -929,3 +929,132 @@ a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; ba
 @media (max-width: 600px) {
   .sister-link span { display: none; }
 }
+
+/* ------------------------------------------------------------ touch sticks
+   Phones and tablets only (src/touch-sticks.ts). `touch-on` is the setting;
+   `touch-live` is the setting plus full screen, when the thumbs are flying. */
+.touch-hint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin: 0 0 12px; font-size: 14px; }
+.touch-hint[hidden] { display: none; }
+.touch-hint button { padding: 9px 14px; font-weight: 600; }
+
+.touch-enter, .touch-layer { display: none; }
+.fpv-stage.touch-on:not(.touch-live) .touch-enter {
+  display: block;
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  padding: 14px 26px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: rgba(13, 17, 23, 0.7);
+  color: #fff;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+.fpv-stage.touch-on .fpv-overlay { display: none; }
+
+.fpv-stage.touch-live .touch-layer {
+  --g: 170px;
+  display: block;
+  position: absolute;
+  inset: 0;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.touch-zone { position: absolute; bottom: 0; width: 50%; height: 78%; touch-action: none; }
+.touch-zone.l { left: 0; }
+.touch-zone.r { right: 0; }
+.touch-gimbal {
+  position: absolute;
+  bottom: 18px;
+  width: var(--g);
+  height: var(--g);
+  pointer-events: none;
+  border-radius: 16%;
+  border: 1.5px solid rgba(219, 227, 238, 0.5);
+  background:
+    linear-gradient(rgba(219, 227, 238, 0.28), rgba(219, 227, 238, 0.28)) center / 1px 100% no-repeat,
+    linear-gradient(rgba(219, 227, 238, 0.28), rgba(219, 227, 238, 0.28)) center / 100% 1px no-repeat,
+    rgba(13, 17, 23, 0.38);
+}
+.touch-gimbal.l { left: 26px; }
+.touch-gimbal.r { right: 26px; }
+.touch-gimbal.held { border-color: #f4b400; }
+.touch-knob {
+  position: absolute;
+  width: 34%;
+  height: 34%;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle, #7a5a00 0 14%, #f4b400 16% 58%, #c99300 60%);
+  border: 2px solid rgba(13, 17, 23, 0.75);
+}
+
+.touch-btn {
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 2px solid rgba(255, 255, 255, 0.7);
+  background: rgba(13, 17, 23, 0.66);
+  color: #fff;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+  touch-action: none;
+}
+.touch-btn[hidden] { display: none; }
+.touch-acts { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; }
+.touch-acts .touch-btn { min-width: 92px; height: 52px; font-size: 15px; }
+.touch-arm { border-color: #35c56b; }
+.touch-arm.on { background: #b3261e; border-color: #ff9a93; }
+.touch-race { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); height: 44px; font-size: 14px; }
+.touch-exit {
+  position: absolute;
+  right: 12px;
+  top: 12px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+  border-radius: 22px;
+  background: rgba(10, 13, 17, 0.65);
+  color: #e6edf5;
+  border: 1px solid rgba(255, 255, 255, 0.25);
+  touch-action: none;
+}
+.touch-msg, .touch-turn {
+  position: absolute;
+  left: 0;
+  right: 0;
+  text-align: center;
+  color: #fff;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
+  pointer-events: none;
+}
+.touch-msg { top: 24%; font-size: 22px; font-weight: 800; letter-spacing: 0.06em; }
+.touch-msg.bad { color: #ff8078; }
+.touch-turn { display: none; top: 124px; font-size: 14px; }
+
+/* The left stick stands where the battery, height and speed were: they go to the
+   top left, under the clock while a race has one. */
+.fpv-stage.touch-live .osd-bl { bottom: auto; top: 12px; }
+.fpv-stage.touch-live.touch-racing .osd-bl { top: 112px; }
+.fpv-stage.touch-live .osd-item { font-size: 13px; }
+.fpv-stage.touch-live .osd-clock { font-size: 28px; }
+.fpv-stage.touch-live .osd-lap { font-size: 14px; }
+.fpv-stage.touch-live .osd-next { font-size: 13px; }
+.fpv-stage.touch-live .osd-brand { right: 68px; top: 24px; font-size: 14px; }
+.fpv-stage.touch-live .osd-armwarn { top: 24%; font-size: 18px; }
+.fpv-stage.touch-live .fpv-exit { visibility: hidden; }
+
+@media (orientation: portrait) {
+  .touch-acts { bottom: calc(var(--g) + 40px); }
+  .touch-gimbal.l { left: 12px; }
+  .touch-gimbal.r { right: 12px; }
+  .touch-turn { display: block; }
+  .fpv-stage.touch-live .osd-brand { display: none; }
+}

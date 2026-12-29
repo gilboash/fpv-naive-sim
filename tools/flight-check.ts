@@ -12,6 +12,7 @@
 
 import { FlightSim, type StickInput } from '../src/flight/sim.ts';
 import { kronos, racer5 } from '../src/flight/airframe.ts';
+import { softCommand, softThrottle, ThumbStick } from '../src/touch-math.ts';
 import { defaultRates, applyRates, AXIS_ROLL, RATE_FIELDS, type RateProfile } from '../src/flight/rates.ts';
 import { defaultPids, RateController } from '../src/flight/pid.ts';
 import { Mixer } from '../src/flight/mixer.ts';
@@ -2884,6 +2885,73 @@ section('Flight replays: record the sticks, re-fly them');
   r2.setEnabled(false);
   for (let i = 0; i < 1500; i++) tick2(sticks({ throttle: 0.2 }));
   ok('with recording off nothing is kept', got.length === 2 && !r2.recording, `${got.length} kept`);
+}
+
+// ------------------------------------------------------------- touch sticks
+
+{
+  console.log('\n\x1b[1mTouch sticks\x1b[0m');
+  const curves: RateProfile[] = [
+    defaultRates(),
+    { type: 'betaflight', rcRate: [105, 105, 105], rate: [59, 59, 59], expo: [40, 40, 40] },
+    { type: 'kiss', rcRate: [105, 105, 105], rate: [59, 59, 59], expo: [40, 40, 40] },
+  ];
+  let worst = 0;
+  let odd = true;
+  for (const r of curves) {
+    for (let i = 1; i <= 20; i++) {
+      const c = i / 20;
+      const soft = softCommand(r, AXIS_ROLL, c, 0.7);
+      worst = Math.max(worst, Math.abs(applyRates(r, AXIS_ROLL, soft) / applyRates(r, AXIS_ROLL, c) - 0.7));
+      odd &&= softCommand(r, AXIS_ROLL, -c, 0.7) === -soft;
+    }
+  }
+  ok('70% turn speed is 70% of the rate, all along the stick, on every curve', worst < 1e-3 && odd, `worst error ${worst.toExponential(1)}`);
+  ok('at "your rates" the command is untouched', softCommand(defaultRates(), AXIS_ROLL, 0.37, 1) === 0.37, 'same number out');
+
+  {
+    // Which way it goes at a third of the stick, on the airframe pilots fly.
+    const climb = (stick: number): number => {
+      const s = new FlightSim({ airframe: kronos() });
+      s.pos.z = -50;
+      s.onGround = false;
+      s.arm({ throttle: 0, roll: 0, pitch: 0, yaw: 0 });
+      for (let i = 0; i < 1500; i++) s.step({ throttle: softThrottle(stick), roll: 0, pitch: 0, yaw: 0 });
+      return -s.vel.z;
+    };
+    const [low, high] = [climb(0.3), climb(0.42)];
+    ok('a thumb hovers about a third of the way up', low < 0 && high > 0, `${low.toFixed(1)} m/s at 30%, ${high.toFixed(1)} at 42%`);
+    ok('and throttle still runs from nothing to full', softThrottle(0) === 0 && Math.abs(softThrottle(1) - 1) < 1e-12, '0 to 1');
+  }
+
+  const t = new ThumbStick();
+  t.holdsY = true;
+  t.travel = 70;
+  t.rest();
+  t.down(1, 100, 300);
+  ok('a landing thumb moves nothing', t.x === 0 && t.y === -1, `x ${t.x}, y ${t.y}`);
+  t.move(107, 230);
+  ok('the stick moves as far as the thumb', Math.abs(t.y) < 1e-9 && Math.abs(t.x - 0.1) < 1e-9, `70 px up is half throttle: y ${t.y.toFixed(3)}`);
+  t.up();
+  ok('letting go keeps throttle and centres yaw', Math.abs(t.y) < 1e-9 && t.x === 0, `x ${t.x}, y ${t.y.toFixed(3)}`);
+  t.down(2, 60, 200);
+  ok('and throttle carries on from there wherever the thumb lands', Math.abs(t.y) < 1e-9, `y ${t.y.toFixed(3)}`);
+  t.move(60, 0);
+  t.move(60, 14);
+  ok('coming back from past full throttle responds at once', Math.abs(t.y - 0.8) < 1e-9, `14 px back from the stop: y ${t.y.toFixed(3)}`);
+  t.rest();
+  t.move(60, 14);
+  ok('a reset puts throttle down under a thumb that is still there', t.y === -1, `y ${t.y}`);
+
+  const c = new ThumbStick();
+  c.travel = 70;
+  c.down(3, 500, 300);
+  c.move(700, 300);
+  c.move(500, 300);
+  ok('a centring stick keeps its centre after overshooting', c.x === 0 && c.y === 0, `x ${c.x}`);
+  c.move(535, 265);
+  c.up();
+  ok('and centres on release', c.x === 0 && c.y === 0, 'both axes');
 }
 
 // ------------------------------------------------------------------ report

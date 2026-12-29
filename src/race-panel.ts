@@ -109,7 +109,8 @@ export class RacePanel {
     return this.startBtn.disabled;
   }
 
-  private toggle(): void {
+  /** Start, or abort the one running. The button here and the one on the touch view. */
+  toggle(): void {
     if (!this.courseAvailable) return;
     if (this.race.state === 'countdown' || this.race.state === 'running') {
       this.race.reset();

@@ -49,6 +49,7 @@ import { Telemetry } from './telemetry.ts';
 import { FlightAudio } from './audio.ts';
 import { SoundCues } from './sound-cues.ts';
 import { ReplayPanel } from './replay-panel.ts';
+import { touchCapable, TouchSticks } from './touch-sticks.ts';
 import TickerWorker from './ticker.worker.ts?worker';
 import {
   CTRL_FUTEX,
@@ -208,6 +209,11 @@ replays.visible = () => tabs.visible('replays');
 replays.gong = () => audio.gongOn;
 replays.audio = audio;
 
+/** Thumb sticks. Null on a computer, where nothing below that mentions it runs. */
+const touch = touchCapable()
+  ? new TouchSticks({ scene, flight, race: racePanel, onTap: () => audio.gesture() })
+  : null;
+
 /**
  * The tick's clock: the worker's performance.now(), whose zero is when the
  * worker started, not when the page did (2.2 s apart, measured). The stick and
@@ -285,13 +291,18 @@ function onTick(fired: number, scheduled: number): void {
     commands.yaw = 0;
   }
 
+  // Thumbs in place of the radio, on a phone, once the pilot has turned that on.
+  // Everything downstream sees ordinary sticks.
+  const touching = touch !== null && touch.live;
+  if (touching) touch.write(commands);
+
   // The arm switch is followed after the commands are computed, so the throttle
   // it is checked against is this tick's rather than the last one's.
-  if (mapping.aux.arm.source !== 'none') flight.setArmLevel(aux.armOn, commands);
+  if (!touching && mapping.aux.arm.source !== 'none') flight.setArmLevel(aux.armOn, commands);
 
   // The physics step, in the tick and immediately after the poll — the position
   // M0 existed to make safe. It costs a few microseconds of a 1000 us budget.
-  flight.step(commands, poller.connected);
+  flight.step(commands, poller.connected || touching);
 
   // Usage accounting. Two counters and a compare on the 1 kHz path, and only
   // while armed — time on the page is not time flying, and the difference is
@@ -656,13 +667,15 @@ function renderNotice(isolated: boolean): void {
   let cls = 'notice bad';
   let html = '';
 
-  if (!GamepadPoller.apiAvailable) {
+  // The first two are about radios, which a pilot flying with thumbs does not have.
+  const thumbs = touch?.enabled === true;
+  if (!GamepadPoller.apiAvailable && !thumbs) {
     html =
       '<strong>This page cannot see your radio.</strong> Browsers only expose ' +
       'gamepads over HTTPS, and this page was served over plain http. Ask ' +
       'whoever sent you the link for an https:// one — everything else works, ' +
       'but nothing can be flown without it.';
-  } else if (!globalThis.isSecureContext) {
+  } else if (!globalThis.isSecureContext && !thumbs) {
     // Distinct from the case below, and the distinction matters: over an
     // untrustworthy origin the browser *ignores* COOP/COEP rather than the host
     // failing to send them, so "your host is misconfigured" would send someone
@@ -752,6 +765,7 @@ function render(tNow: number): void {
     scene.setLastPassed(last, active);
   }
   scene.osd.render(racePanel.race, flight.sim, crashRecover);
+  touch?.render(mapping.mode, poller.connected);
   if (tabs.visible('fly')) scene.updateSticks(commands, mapping.mode);
 
   // One pill: the radio. The ticker backend, isolation and the poll count were
@@ -765,8 +779,9 @@ function render(tNow: number): void {
   // build where the debug handle is absent.
   const pills = $('status-pills');
   const coi = globalThis.crossOriginIsolated === true;
-  const device = poller.connected ? `● ${poller.id.slice(0, 42)}` : '○ no device';
-  const cls = poller.connected ? 'good' : 'bad';
+  const thumbs = touch?.enabled === true;
+  const device = thumbs ? '● touch sticks' : poller.connected ? `● ${poller.id.slice(0, 42)}` : '○ no device';
+  const cls = thumbs || poller.connected ? 'good' : 'bad';
   if (pills.dataset.device !== device) {
     pills.dataset.device = device;
     pills.innerHTML = `<span class="pill ${cls}">${device}</span>`;
@@ -1028,7 +1043,7 @@ $('jitter-start').onclick = startRun;
 // model without a radio attached. Stripped from a production build by the
 // import.meta.env.DEV guard, so it cannot become a load-bearing API.
 if (import.meta.env.DEV) {
-  (globalThis as unknown as Record<string, unknown>).__fpvsim = { flight, poller, mapping, scene, tune, tabs, auxControl, racePanel, telemetry, audio, replays };
+  (globalThis as unknown as Record<string, unknown>).__fpvsim = { flight, poller, mapping, scene, tune, tabs, auxControl, racePanel, telemetry, audio, replays, touch };
 }
 
 // -------------------------------------------------------------- your tracks

@@ -19,7 +19,7 @@ const NS = 'http://www.w3.org/2000/svg';
  * Which channel sits on which physical stick axis, per mode.
  * Each entry is [horizontal, vertical] for [left, right].
  */
-const STICK_LAYOUT: Record<StickMode, { left: [keyof Commands, keyof Commands]; right: [keyof Commands, keyof Commands] }> = {
+export const STICK_LAYOUT: Record<StickMode, { left: [keyof Commands, keyof Commands]; right: [keyof Commands, keyof Commands] }> = {
   1: { left: ['yaw', 'pitch'], right: ['roll', 'throttle'] },
   2: { left: ['yaw', 'throttle'], right: ['roll', 'pitch'] },
   3: { left: ['roll', 'pitch'], right: ['yaw', 'throttle'] },
