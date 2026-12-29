@@ -96,7 +96,7 @@ export interface Telemetry {
   setpoint: Vec3;
   /** Euler attitude, degrees. */
   attitude: { roll: number; pitch: number; yaw: number };
-  /** Metres above the ground plane. */
+  /** Metres above the ground, which on a mountain map is whatever is under the quad. */
   altitude: number;
   /** m/s, magnitude. */
   speed: number;
@@ -173,6 +173,8 @@ export class FlightSim {
   readonly contact: ContactParams = defaultContact();
   /** Seconds of simulated time since reset. */
   time = 0;
+  /** Seconds the model has run, resets included: what a train's timetable goes by. */
+  clock = 0;
 
   /**
    * When set, the rate setpoint is taken from here instead of from the stick
@@ -224,6 +226,8 @@ export class FlightSim {
     touching: false,
     impactSpeed: 0,
     hitObstacle: false,
+    ground: 0,
+    clock: 0,
   };
 
   constructor(opts: SimOptions = {}) {
@@ -538,6 +542,8 @@ export class FlightSim {
     c.touching = false;
     c.impactSpeed = 0;
     c.hitObstacle = false;
+    c.ground = 0;
+    c.clock = this.clock;
 
     for (const arm of this.contactPoints) {
       rotateBodyToWorld(this.cRot, this.q, arm);
@@ -611,6 +617,7 @@ export class FlightSim {
     addScaledV(this.pos, this.pos, this.vel, dt);
 
     this.time += dt;
+    this.clock += dt;
     this.updateTelemetry(mix.outputs, mix.saturated, totalThrust, input);
   }
 
@@ -638,7 +645,7 @@ export class FlightSim {
     t.attitude.pitch = Math.asin(sinp) * RAD;
     t.attitude.yaw = Math.atan2(2 * (q.w * q.z + q.x * q.y), 1 - 2 * (q.y * q.y + q.z * q.z)) * RAD;
 
-    t.altitude = -this.pos.z;
+    t.altitude = -this.pos.z - this.contactOut.ground;
     t.speed = lenV(this.vel);
     t.accel.x = this.lastAccelBody.x / G;
     t.accel.y = this.lastAccelBody.y / G;

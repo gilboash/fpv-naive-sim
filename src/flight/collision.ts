@@ -19,6 +19,7 @@
  */
 
 import type { Vec3 } from './math.ts';
+import type { Terrain } from '../terrain/heightfield.ts';
 
 export interface Cylinder {
   kind: 'cylinder';
@@ -70,7 +71,8 @@ export interface Ring {
   gaps?: readonly { bearing: number; halfAngle: number; top: number }[];
 }
 
-export type Obstacle = Cylinder | Box | Ring;
+/** `Terrain` is ground that is not flat; a map has one or none (src/terrain/). */
+export type Obstacle = Cylinder | Box | Ring | Terrain;
 
 export interface ContactParams {
   /** Penalty stiffness, N/m. */
@@ -100,6 +102,10 @@ export interface ContactResult {
   impactSpeed: number;
   /** True if something other than the ground was hit. */
   hitObstacle: boolean;
+  /** Height of the ground under the quad: 0 on a flat map. */
+  ground: number;
+  /** The model's clock, for scenery that moves. */
+  clock: number;
 }
 
 /**
@@ -109,7 +115,7 @@ export interface ContactResult {
  * normal in NED. Everything else is the same for the ground and for a gate
  * post, which is why they share this.
  */
-function respond(
+export function respond(
   out: ContactResult,
   p: ContactParams,
   depth: number,
@@ -304,6 +310,8 @@ export function contactPoint(
       const nUp = o.axis === 'up' ? 0 : sign * ub;
       respond(out, p, depth, nN, nE, -nUp, vel.x, vel.y, vel.z, arm.x, arm.y, arm.z, q);
       out.hitObstacle = true;
+    } else if (o.kind === 'terrain') {
+      o.contact(out, p, world, vel, arm, q);
     } else {
       const up = -world.z;
       if (

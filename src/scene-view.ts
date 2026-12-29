@@ -10,6 +10,8 @@ import type { FlightSim } from './flight/sim.ts';
 import { Renderer } from './render/renderer.ts';
 import { raceField, type Track } from './render/track.ts';
 import { clearance } from './flight/collision.ts';
+import type { Terrain } from './terrain/heightfield.ts';
+import { layOnSlope } from './terrain/stand.ts';
 import { StickView } from './stick-view.ts';
 import type { Checkpoint } from './race/course.ts';
 import { respawnPose } from './race/respawn.ts';
@@ -176,7 +178,7 @@ export class SceneView {
     // repointed everyone's saved choice at a different track.
     trackSel.onchange = () => {
       const chosen = this.tracks().find((t) => t.name === trackSel.value);
-      if (chosen) this.loadTrack(chosen);
+      if (chosen) this.pickTrack(chosen);
       this.saveSettings();
     };
     const trackLabel = el('label', undefined, 'Map ');
@@ -296,7 +298,7 @@ export class SceneView {
       this.renderer.camera.fovDeg = this.fovDeg;
       this.renderer.camera.tiltDeg = this.tiltDeg;
       this.setBlur(this.blur);
-      this.loadTrack(this.track);
+      this.pickTrack(this.track);
     } catch (e) {
       this.failure = e instanceof Error ? e.message : String(e);
       this.canvas.style.display = 'none';
@@ -369,6 +371,29 @@ export class SceneView {
 
   /** Fired when the loaded map changes, so the race can follow it. */
   onTrackChange: ((track: Track) => void) | null = null;
+
+  private picked = 0;
+  /**
+   * Load a map, after saying so if it will take a while: the mountains are worked
+   * out on the page's own thread, and a page that has stopped with no word on it
+   * looks broken.
+   */
+  private pickTrack(track: Track): void {
+    const ticket = ++this.picked;
+    if (track.ready?.() !== false) {
+      this.loadTrack(track);
+      return;
+    }
+    const note = el('div', 'fpv-building', 'BUILDING THE MOUNTAINS…');
+    this.stage.appendChild(note);
+    setTimeout(() => {
+      try {
+        if (ticket === this.picked) this.loadTrack(track);
+      } finally {
+        note.remove();
+      }
+    }, 60);
+  }
 
   loadTrack(track: Track): void {
     this.track = track;
@@ -450,6 +475,19 @@ export class SceneView {
     this.sim.reset(s.yawDeg);
     this.sim.pos.x = s.north;
     this.sim.pos.y = s.east;
+    this.standOnSlope(s.yawDeg);
+  }
+
+  /** The mountains under this map, if it has any. */
+  private get mountains(): Terrain | null {
+    for (const o of this.sim.obstacles) if (o.kind === 'terrain') return o;
+    return null;
+  }
+
+  /** On a mountain, up to the ground there. A flat map is done after reset(). */
+  private standOnSlope(yawDeg: number): void {
+    const t = this.mountains;
+    if (t) layOnSlope(this.sim, t, yawDeg);
   }
 
   /**
@@ -468,10 +506,13 @@ export class SceneView {
    */
   respawnInPlace(): void {
     const yaw = this.sim.crashed ? this.sim.yawAtCrash : this.sim.telemetry.attitude.yaw;
-    const spot = clearance(this.sim.obstacles, this.sim.pos.x, this.sim.pos.y, 0.5, 1.2);
+    // On a mountain the nearest place level enough to stand, dry and clear of trees.
+    const spot = this.mountains?.standingSpot(this.sim.pos.x, this.sim.pos.y)
+      ?? clearance(this.sim.obstacles, this.sim.pos.x, this.sim.pos.y, 0.5, 1.2);
     this.sim.reset(yaw);
     this.sim.pos.x = spot.north;
     this.sim.pos.y = spot.east;
+    this.standOnSlope(yaw);
   }
 
   /** Stick positions, from the 30 Hz loop. Cheap, and not in the render path. */

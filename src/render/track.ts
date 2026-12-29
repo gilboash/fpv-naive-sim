@@ -10,6 +10,7 @@
  */
 
 import { MeshBuilder } from './mesh.ts';
+import { alpineReady, alpineWorld, START, SUN, VOLCANO, type World } from '../terrain/alpine.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import { courseFromSpec, type TrackSpec } from './track-spec.ts';
 import { FAMOUS_TRACK_SPECS } from './famous-tracks.ts';
@@ -52,6 +53,20 @@ export interface Track {
   /** Where the quad starts, in NED metres, and its heading in degrees. */
   start: { north: number; east: number; yawDeg: number };
   build(m: MeshBuilder, obstacles: Obstacle[]): void;
+  /** Mountains instead of a flat field, with their own light. Built when the map is loaded. */
+  mountains?: () => Mountains;
+  /** False while loading it would hold the page up for a few seconds. */
+  ready?: () => boolean;
+}
+
+export interface Mountains {
+  world: World;
+  /** Toward the sun, render space. */
+  sun: [number, number, number];
+  /** The colour far things fade to, which is also the horizon's. */
+  haze: [number, number, number];
+  /** Where the smoke comes from: north, up, east. */
+  smoke: [number, number, number];
 }
 
 // The two greens have to be visibly different. An earlier pair differed by 0.03
@@ -1292,6 +1307,25 @@ export const VD_TRACKS: Track[] = [vdTrack(wingateFril2027R3)];
  */
 export const FAMOUS_TRACKS: Track[] = FAMOUS_TRACK_SPECS.map(trackFromSpec);
 
+/**
+ * Long range: 8 km of mountains, no gates and no clock. Ice, a pine valley and
+ * its lake, a red canyon, a volcano and golden larches, joined by one valley.
+ */
+export const longRange: Track = {
+  name: 'Long range',
+  start: START,
+  ready: alpineReady,
+  mountains: () => ({
+    world: alpineWorld(),
+    sun: [SUN[1], SUN[2], -SUN[0]],
+    haze: [0.70, 0.775, 0.86],
+    smoke: [VOLCANO.north, VOLCANO.level, VOLCANO.east],
+  }),
+  build(_m, obs) {
+    obs.push(alpineWorld().terrain);
+  },
+};
+
 export const TRACKS: Track[] = [
   raceField,
   thrustLine,
@@ -1301,4 +1335,5 @@ export const TRACKS: Track[] = [
   ...VD_TRACKS,
   freestyle,
   freestyleHard,
+  longRange,
 ];

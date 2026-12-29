@@ -12,6 +12,9 @@
 
 import { FlightSim, type StickInput } from '../src/flight/sim.ts';
 import { kronos, racer5 } from '../src/flight/airframe.ts';
+import { alpineWorld, START as RANGE_START, WATER } from '../src/terrain/alpine.ts';
+import { layOnSlope } from '../src/terrain/stand.ts';
+import { CARS, TRAIN_SPEED } from '../src/terrain/railway.ts';
 import { softCommand, softThrottle, ThumbStick } from '../src/touch-math.ts';
 import { defaultRates, applyRates, AXIS_ROLL, RATE_FIELDS, type RateProfile } from '../src/flight/rates.ts';
 import { defaultPids, RateController } from '../src/flight/pid.ts';
@@ -1610,7 +1613,8 @@ section('Race: the drawn gates are the timed gates');
   // The rule rather than a count: a map carries a course exactly when it is not
   // a freestyle map. Counting broke the moment a second freestyle map arrived,
   // which is the sort of check that fails for being right.
-  const miscarried = TRACKS.filter((t) => t.name.startsWith('Freestyle') === (t.course !== undefined));
+  // Nor is a mountain map: there is nothing on it to time.
+  const miscarried = TRACKS.filter((t) => (t.name.startsWith('Freestyle') || t.mountains !== undefined) === (t.course !== undefined));
   ok(
     'a map carries a course exactly when it is not a freestyle map',
     miscarried.length === 0 && freestyle.course === undefined,
@@ -2952,6 +2956,119 @@ section('Flight replays: record the sticks, re-fly them');
   c.move(535, 265);
   c.up();
   ok('and centres on release', c.x === 0 && c.y === 0, 'both axes');
+}
+
+// ------------------------------------------------------------- long range
+
+section('Long range: ground that is not flat');
+{
+  const w = alpineWorld();
+  const t = w.terrain;
+  const line = t.railway!;
+  const range = TRACKS.find((x) => x.mountains)!;
+  const at = (n: number, e: number, up: number, yaw = 0): FlightSim => {
+    const s = new FlightSim({ airframe: kronos() });
+    s.obstacles = [t];
+    s.reset(yaw);
+    s.pos.x = n;
+    s.pos.y = e;
+    s.pos.z = -up;
+    return s;
+  };
+
+  // The far side of the world is this side again.
+  let seam = 0;
+  for (let i = 0; i < 400; i++) {
+    const n = i * 20.48;
+    seam = Math.max(seam, Math.abs(t.heightAt(n, -0.001) - t.heightAt(n, 0.001)), Math.abs(t.heightAt(t.size - 0.001, n) - t.heightAt(0.001, n)),
+      Math.abs(t.heightAt(n, 1234) - t.heightAt(n + t.size * 3, 1234 - t.size)));
+  }
+  ok('the world joins up with itself on every side', seam < 0.02, `worst step ${seam.toFixed(4)} m`);
+
+  // Take-off, and a respawn from anywhere, must leave the quad standing still.
+  const rest = (s: FlightSim, yaw: number): number => {
+    layOnSlope(s, t, yaw);
+    const [n, e] = [s.pos.x, s.pos.y];
+    for (let i = 0; i < 3000; i++) s.step(sticks());
+    return s.crashed ? Infinity : Math.hypot(s.pos.x - n, s.pos.y - e);
+  };
+  const moved = rest(at(range.start.north, range.start.east, 0.045, range.start.yawDeg), range.start.yawDeg);
+  ok('a quad stands still at the take-off', moved < 0.3, `moved ${moved.toFixed(2)} m in 3 s`);
+  let worstRest = 0;
+  let farthest = 0;
+  for (let i = 0; i < 60; i++) {
+    const n = (i * 977.3) % t.size;
+    const e = (i * 2311.7) % t.size;
+    const spot = t.standingSpot(n, e);
+    farthest = Math.max(farthest, Math.hypot(spot.north - n, spot.east - e));
+    worstRest = Math.max(worstRest, rest(at(spot.north, spot.east, 0.045, i * 47), i * 47));
+  }
+  ok('and wherever it is put back after a crash', worstRest < 0.5, `60 spots, worst slid ${worstRest.toFixed(2)} m, farthest carried ${farthest.toFixed(0)} m`);
+
+  // Height on the screen is above the ground, not above the sea.
+  const hover = at(range.start.north, range.start.east, t.heightAt(range.start.north, range.start.east) + 12);
+  hover.step(sticks());
+  ok('altitude is height above the ground', Math.abs(hover.telemetry.altitude - 12) < 0.1, `${hover.telemetry.altitude.toFixed(1)} m`);
+
+  const drop = (s: FlightSim, secs: number): FlightSim => {
+    for (let i = 0; i < secs * 1000 && !s.crashed; i++) s.step(sticks());
+    return s;
+  };
+  const lake = at(4600, 6780, WATER + 0.4);
+  ok('there is no gentle landing on a lake', t.deadlyAt(4600, 6780) && drop(lake, 1).crashed, 'a 40 cm drop');
+  const lavaK = w.lava.findIndex((v) => v > 30);
+  const [ln, le] = [Math.floor(lavaK / t.n) * t.cell, (lavaK % t.n) * t.cell];
+  ok('nor on lava', drop(at(ln, le, t.heightAt(ln, le) + 0.4), 1).crashed, 'the same drop');
+  const tree = w.instances.find((p) => p.type === 0 && p.size > 12)!;
+  const into = at(tree.north - 4, tree.east, tree.up + tree.size * 0.3);
+  into.vel.x = 15;
+  drop(into, 1);
+  ok('a tree is solid', into.crashed && into.pos.x < tree.north + 1, `hit at ${into.crashSpeed.toFixed(1)} m/s`);
+
+  // The line.
+  let steep = 0;
+  let buried = 0;
+  line.points.forEach((p, i) => {
+    const q = line.points[(i + 1) % line.points.length]!;
+    steep = Math.max(steep, Math.abs(q.up - p.up) / Math.hypot(q.north - p.north, q.east - p.east));
+    if (p.kind !== 'tunnel') buried = Math.max(buried, t.heightAt(p.north, p.east) - p.up);
+  });
+  ok('the railway is a grade a train could climb', steep < 0.045, `${(steep * 100).toFixed(1)}% at most, ${(line.length / 1000).toFixed(1)} km round`);
+  ok('and is above the ground wherever it is not in a tunnel', buried < 0.15, `worst ${buried.toFixed(2)} m`);
+
+  // Ride the roof of the third coach out of the tunnel and along the viaduct.
+  const car = 4;
+  let clock = 0;
+  while (line.pose(clock)[car]!.hidden || line.points[line.nearest(line.pose(clock)[car]!.n, line.pose(clock)[car]!.e, 9)]!.kind !== 'bridge') clock += 0.5;
+  const c0 = { ...line.pose(clock)[car]! };
+  const rider = at(c0.n, c0.e, c0.u + 4.0 + 0.10, (Math.atan2(c0.fe, c0.fn) * 180) / Math.PI);
+  rider.clock = clock;
+  rider.vel.x = c0.fn * TRAIN_SPEED;
+  rider.vel.y = c0.fe * TRAIN_SPEED;
+  for (let i = 0; i < 10_000; i++) rider.step(sticks());
+  const c1 = line.pose(rider.clock)[car]!;
+  const off = Math.hypot(rider.pos.x - c1.n, rider.pos.y - c1.e);
+  ok('set down on a coach, the train carries it', !rider.crashed && off < CARS[car]!.length / 2 + 1 && rider.pos.z < -c1.u - 3.8, `10 s and ${Math.hypot(c1.n - c0.n, c1.e - c0.e).toFixed(0)} m later, ${off.toFixed(1)} m from its middle`);
+
+  const nose = line.pose(clock)[0]!;
+  const parked = at(nose.n + nose.fn * 40, nose.e + nose.fe * 40, nose.u + nose.fu * 40 + 0.0);
+  parked.clock = clock;
+  drop(parked, 4);
+  ok('left on the rails, it is hit by the train', parked.crashed && parked.crashSpeed > 10, `at ${parked.crashSpeed.toFixed(0)} m/s`);
+
+  // A replayed flight has to meet the same train.
+  const a = at(c0.n, c0.e, c0.u + 30);
+  a.clock = clock;
+  a.arm(sticks());
+  for (let i = 0; i < 500; i++) a.step(sticks({ throttle: 0.2, pitch: 0.1 }));
+  const b = new FlightSim({ airframe: kronos() });
+  b.obstacles = [t];
+  restore(b, snapshot(a));
+  for (let i = 0; i < 3000; i++) {
+    a.step(sticks({ throttle: 0.12, roll: 0.02 }));
+    b.step(sticks({ throttle: 0.12, roll: 0.02 }));
+  }
+  ok('a snapshot flies on identically here too', firstDifference(snapshot(a), snapshot(b)) === null, 'clock and all');
 }
 
 // ------------------------------------------------------------------ report

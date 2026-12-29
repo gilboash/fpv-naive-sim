@@ -1905,6 +1905,36 @@ Things that must stay true:
   a `SoundCues` on `run.cues`, only while playing and never during a seek jump forward
   (`JUMP_TICKS`), so skipped events stay silent.
 
+## Long range: mountains and a train (2026-12-29, web 1.8.0)
+
+Gilboa: "cruising above mountains close to the ground and fast, nice scenery (ice,
+trees, green lakes, lava)... a long map", then "maybe also a train".
+
+- **The ground is an obstacle.** `Terrain` (`src/terrain/heightfield.ts`) is one entry
+  of kind `terrain` in the track's obstacle list, which physics, replays and "map
+  changed" already carry. A flat map has none and runs the code it always did: all 22
+  pictures of the other maps (blur on and off) are pixel-identical to 1.7.1, before
+  and after visiting this one, and a browser check keeps the second half true.
+- **The world repeats** every 8192 m, so there is no edge. `heightAt` wraps; trees,
+  huts and the train are drawn at their nearest copy. Physics and mesh use the same
+  triangles (squares split south-west to north-east).
+- `src/terrain/alpine.ts` builds it at load, ~2 s: a layout (route, five countries),
+  ridged noise, droplet erosion, then river, lava and railway cut in, then snow,
+  woods and baked sun-shadows. **Erosion fills valley floors**, so anything that must
+  be low (lakes, river, rails) is cut after it. `pickTrack` in scene-view.ts says
+  "building the mountains" first, since it holds the page's thread.
+- `src/render/terrain-view.ts`: CDLOD patches with heights from a texture, instanced
+  trees and rocks by 256 m tile, water, lava, smoke. 60 fps at 3020x1716 with blur on
+  an M2. `Renderer.easeOff` lowers the resolution on this map only when frames are slow.
+- **The train is a function of `sim.clock`**, a new field that `reset()` does not touch,
+  so replays meet the same train. Contact is worked out against its moving surface:
+  a quad set down on a coach is carried (checked for 240 m).
+- Water and lava are `deadly`: any touch is a crash. A respawn walks outward to the
+  nearest level, dry, clear spot and lies on the slope (`layOnSlope`); standing a quad
+  level on a slope starts it tumbling.
+- `telemetry.altitude` is height above the ground under the quad, on every map.
+- To look at it: headless Chrome with `--use-angle=metal` uses the real GPU.
+
 ## Touch sticks (2026-12-29, web 1.7.0)
 
 Gilboa: fly with thumbs where there is no USB, "only on mobile and not seen unless

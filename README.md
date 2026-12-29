@@ -74,6 +74,8 @@ What it has:
 - **Racing.** Gates, flags and cubes, lap timing with a result screen, a
   next-gate marker, an on-screen display, motor sound, and a fullscreen view that
   works on a phone.
+- **Long range:** 8 km of mountains for cruising (ice, pine lakes, a canyon, a
+  volcano), with a steam train.
 - **Famous tracks:** Macabim and the three MultiGP 2024 qualifiers, the same layouts
   as on the radio (built from its map files by `npm run tracks:famous`), and
   Wingate FRIL 2027 Race 3 with its scenery: the stacked gate, the window towers,

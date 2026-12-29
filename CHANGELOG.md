@@ -5,6 +5,20 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.8.0 (2026-12-29)
+
+- **Long range**, a new map for cruising and mountain surfing: 8 km of country
+  that repeats, so there is no edge to reach. Glaciers and crags, a pine valley
+  with a turquoise lake, a red canyon with a river, a smoking volcano with a lava
+  field, and golden larches, joined by one long valley. No gates and no clock.
+- **A steam train** goes round it: over a viaduct, through the canyon, past the
+  volcano and home by tunnel. Chase it, or land on the roof and ride.
+- Trees, rocks, huts and bridges are solid. Lakes and lava end the flight. After a
+  crash you are put back on the nearest level ground, and height on the screen is
+  above the ground under you.
+- The map takes a few seconds to load. If a phone cannot keep up, it is drawn
+  at a lower resolution. No other map changes.
+
 ## 1.7.1 (2026-12-29)
 
 - **Touch sticks on Android**: ARM and RESET are in the top row, beside START

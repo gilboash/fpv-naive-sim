@@ -24,6 +24,7 @@ import { rotateBodyToWorld, vec3, type Vec3 } from '../flight/math.ts';
 import { MeshBuilder, FLOATS_PER_VERTEX, type MeshData } from './mesh.ts';
 import { invert, mat4, multiply, perspective, viewFromBasis, type Mat4 } from './mat4.ts';
 import type { Track } from './track.ts';
+import { TerrainView } from './terrain-view.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import type { Checkpoint, Flag, Gate } from '../race/course.ts';
 import { planeAxes } from '../race/race.ts';
@@ -295,6 +296,16 @@ const SUN_DIR: [number, number, number] = [0.42, 0.82, 0.39];
 
 const SKY_HORIZON: [number, number, number] = [0.68, 0.78, 0.86];
 
+/** Light and air. Every flat map shares the first; a mountain map brings its own. */
+interface Outdoors {
+  sun: [number, number, number];
+  haze: [number, number, number];
+  fogDensity: number;
+  near: number;
+  far: number;
+}
+const FIELD: Outdoors = { sun: SUN_DIR, haze: SKY_HORIZON, fogDensity: 0.0035, near: 0.05, far: 900 };
+
 function compile(gl: WebGL2RenderingContext, type: number, src: string): WebGLShader {
   const sh = gl.createShader(type);
   if (!sh) throw new Error('could not create shader');
@@ -352,6 +363,11 @@ export class Renderer {
     uSky: WebGLUniformLocation;
   };
   private skyCube: WebGLTexture;
+  private outdoors: Outdoors = FIELD;
+  /** The mountains, on a map that has them. */
+  terrain: TerrainView | null = null;
+  private terrainSize = 0;
+  private shifted: Mat4 = mat4();
   /** Index count of the active checkpoint marker; 0 when there is none. */
   get markerTriangleCount(): number {
     return this.marker?.count ?? 0;
@@ -568,7 +584,53 @@ export class Renderer {
     const obstacles: Obstacle[] = [];
     track.build(m, obstacles);
     this.scene = this.upload(m.build());
+
+    this.terrain?.dispose();
+    this.terrain = null;
+    const mountains = track.mountains?.();
+    const out: Outdoors = mountains
+      ? { sun: mountains.sun, haze: mountains.haze, fogDensity: 0.0003, near: 0.1, far: 16000 }
+      : FIELD;
+    if (mountains) {
+      this.terrain = new TerrainView(this.gl, mountains.world, mountains.smoke);
+      this.terrainSize = mountains.world.terrain.size;
+      this.ease = 1;
+      this.slow = 16;
+      this.easeAt = performance.now() + 1000;
+    }
+    if (out !== this.outdoors) {
+      this.outdoors = out;
+      this.gl.deleteTexture(this.skyCube);
+      this.skyCube = this.bakeSky();
+    }
     return obstacles;
+  }
+
+  /** Share of full resolution the mountains are drawn at. */
+  private ease = 1;
+  private easeAt = 0;
+  private lastFrameAt = 0;
+  private slow = 0;
+  /**
+   * The mountains fill the screen with work, and a phone may not keep up. Two
+   * seconds of slow frames take the resolution down a step; a smooth view a little
+   * soft is a better thing to fly by than a sharp one that stutters. Flat maps
+   * always get 1.
+   */
+  private easeOff(now: number): number {
+    if (!this.terrain || this.fixedSize) return 1;
+    const dt = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    // Long gaps are a hidden tab or a map loading, not a slow picture.
+    if (dt < 250) this.slow += (dt - this.slow) * 0.05;
+    if (now - this.easeAt > 2000) {
+      this.easeAt = now;
+      if (this.slow > 24 && this.ease > 0.5) {
+        this.ease = Math.max(0.5, this.ease * 0.82);
+        this.slow = 16;
+      }
+    }
+    return this.ease;
   }
 
   /** Draw one frame from the simulator's current state. */
@@ -577,7 +639,7 @@ export class Renderer {
     const gl = this.gl;
     const canvas = this.canvas;
 
-    const dpr = Math.min(globalThis.devicePixelRatio || 1, 2);
+    const dpr = Math.min(globalThis.devicePixelRatio || 1, 2) * this.easeOff(t0);
     const w = this.fixedSize?.w ?? Math.max(1, Math.round(canvas.clientWidth * dpr));
     const h = this.fixedSize?.h ?? Math.max(1, Math.round(canvas.clientHeight * dpr));
     if (canvas.width !== w || canvas.height !== h) {
@@ -615,7 +677,7 @@ export class Renderer {
     const ey = -sim.pos.z;
     const ez = -sim.pos.x;
 
-    perspective(this.proj, (this.camera.fovDeg * Math.PI) / 180, w / h, 0.05, 900);
+    perspective(this.proj, (this.camera.fovDeg * Math.PI) / 180, w / h, this.outdoors.near, this.outdoors.far);
     this.viewFrom(this.view, ex, ey, ez, this.rightW, this.upW, this.fwdW);
     multiply(this.viewProj, this.proj, this.view);
 
@@ -631,9 +693,10 @@ export class Renderer {
     gl.useProgram(this.program);
     gl.uniformMatrix4fv(this.uViewProj, false, this.viewProj);
     gl.uniform3f(this.uCamPos, ex, ey, ez);
-    gl.uniform3f(this.uLightDir, SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]);
-    gl.uniform3f(this.uFogColor, SKY_HORIZON[0], SKY_HORIZON[1], SKY_HORIZON[2]);
-    gl.uniform1f(this.uFogDensity, 0.0035);
+    const { sun, haze } = this.outdoors;
+    gl.uniform3f(this.uLightDir, sun[0], sun[1], sun[2]);
+    gl.uniform3f(this.uFogColor, haze[0], haze[1], haze[2]);
+    gl.uniform1f(this.uFogDensity, this.outdoors.fogDensity);
     gl.uniform3f(this.uTint, 1, 1, 1);
 
     // Sky first, with no depth test or writes, so everything draws over it.
@@ -644,7 +707,7 @@ export class Renderer {
     gl.useProgram(sk.prog);
     gl.uniformMatrix4fv(sk.uInvViewProj, false, this.invViewProj);
     gl.uniform3f(sk.uCamPos, ex, ey, ez);
-    gl.uniform3f(sk.uSunDir, SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]);
+    gl.uniform3f(sk.uSunDir, sun[0], sun[1], sun[2]);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_CUBE_MAP, this.skyCube);
     gl.uniform1i(sk.uSky, 0);
@@ -658,7 +721,20 @@ export class Renderer {
     gl.depthMask(true);
     gl.useProgram(this.program);
 
-    if (this.scene) {
+    if (this.terrain) {
+      this.terrain.draw(this.viewProj, [ex, ey, ez], sun, haze, this.skyCube, sim.clock);
+      gl.useProgram(this.program);
+      // Buildings stand in one copy of the repeating world: draw them at the nearest.
+      const L = this.terrainSize;
+      const sx = Math.round((ex - L / 2) / L) * L;
+      const sz = Math.round((ez + L / 2) / L) * L;
+      this.shifted.set(this.viewProj);
+      for (let i = 0; i < 4; i++) this.shifted[12 + i]! += this.viewProj[i]! * sx + this.viewProj[8 + i]! * sz;
+      gl.uniformMatrix4fv(this.uViewProj, false, this.shifted);
+      gl.uniform3f(this.uCamPos, ex - sx, ey, ez - sz);
+    }
+
+    if (this.scene && this.scene.count > 0) {
       gl.uniform1f(this.uUnlit, 0);
       gl.bindVertexArray(this.scene.vao);
       gl.drawElements(gl.TRIANGLES, this.scene.count, gl.UNSIGNED_INT, 0);
@@ -718,8 +794,9 @@ export class Renderer {
     const fbo = gl.createFramebuffer();
     gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
     gl.useProgram(prog);
-    gl.uniform3f(gl.getUniformLocation(prog, 'uSunDir'), SUN_DIR[0], SUN_DIR[1], SUN_DIR[2]);
-    gl.uniform3f(gl.getUniformLocation(prog, 'uHorizon'), SKY_HORIZON[0], SKY_HORIZON[1], SKY_HORIZON[2]);
+    const { sun, haze } = this.outdoors;
+    gl.uniform3f(gl.getUniformLocation(prog, 'uSunDir'), sun[0], sun[1], sun[2]);
+    gl.uniform3f(gl.getUniformLocation(prog, 'uHorizon'), haze[0], haze[1], haze[2]);
     const uFace = gl.getUniformLocation(prog, 'uFace');
     gl.viewport(0, 0, size, size);
     gl.disable(gl.DEPTH_TEST);

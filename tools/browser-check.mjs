@@ -2302,6 +2302,105 @@ const main = async () => {
     Object.keys(beacon.first ?? {}).join(', '),
   );
 
+  // The mountains: their own ground, renderer, light and train. Picked as a pilot
+  // would, flown, replayed, and left again, after which the first map has to look
+  // exactly as it did before.
+  const range = await evaluate(`(async () => {
+    const { scene, flight, poller, mapping, replays, tabs } = globalThis.__fpvsim;
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const poll = poller.poll;
+    const channels = JSON.parse(JSON.stringify(mapping.channels));
+    for (const [ch, ax] of [['throttle', 1], ['roll', 2], ['pitch', 3], ['yaw', 0]]) Object.assign(mapping.channels[ch], { axis: ax, invert: false, min: -1, max: 1, center: 0, deadband: 0 });
+    const fake = new Float64Array(8);
+    fake[1] = -1;
+    poller.poll = () => { poller.connected = true; poller.axisCount = 8; poller.buttonCount = 0; poller.axes.set(fake); return true; };
+    const out = {};
+    const sel = [...document.querySelectorAll('#scene-view select')][0];
+    const pick = (name) => { sel.value = name; sel.dispatchEvent(new Event('change', { bubbles: true })); };
+    const r = scene.renderer;
+    const gl = r.gl;
+    const s = flight.sim;
+    const picture = () => {
+      s.reset(0);
+      s.pos.z = -3;
+      const blur = r.motionBlur.shutterMs;
+      r.motionBlur.shutterMs = 0;
+      r.render(s);
+      r.motionBlur.shutterMs = blur;
+      const px = new Uint8Array(r.canvas.width * r.canvas.height * 4);
+      gl.readPixels(0, 0, r.canvas.width, r.canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      let h = 2166136261;
+      for (let i = 0; i < px.length; i++) h = Math.imul(h ^ px[i], 16777619) >>> 0;
+      return h;
+    };
+    tabs.show('fly');
+    pick('Race vibes');
+    const before = picture();
+    pick('Long range');
+    out.said = !!document.querySelector('.fpv-building');
+    for (let i = 0; i < 300 && document.querySelector('.fpv-building'); i++) await sleep(50);
+    out.gone = !document.querySelector('.fpv-building');
+    const t = s.obstacles.find((o) => o.kind === 'terrain');
+    out.ground = !!t;
+    await sleep(300);
+    out.agl = s.telemetry.altitude;
+    out.up = -s.pos.z;
+    globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'a' }));
+    out.armed = s.armed;
+    r.render(s);
+    out.stats = { ...r.terrain.stats };
+    out.err = gl.getError();
+    out.course = document.querySelector('#race-panel button').disabled;
+    // Two seconds of flight, then the replay of it has to end in the same place.
+    fake[1] = -0.45;
+    fake[3] = 0.1;
+    await sleep(400);
+    fake[3] = 0;
+    await sleep(2000);
+    out.flew = s.telemetry.speed;
+    replays.recorder.stop();
+    await sleep(200);
+    globalThis.dispatchEvent(new KeyboardEvent('keydown', { key: 'd' }));
+    fake[1] = -1;
+    out.kept = replays.flights[0]?.trackName === 'Long range';
+    if (out.kept) {
+      tabs.show('replays');
+      document.querySelector('.replay-table button').click();
+      await sleep(300);
+      replays.seekTo(replays.run.tape.ticks);
+      for (let i = 0; i < 400 && !replays.verified; i++) await sleep(25);
+      out.verify = replays.run.verify();
+      tabs.show('fly');
+    }
+    // Crash it on a mountainside and take the reset.
+    s.pos.x = 5000; s.pos.y = 4300; s.pos.z = -(t.heightAt(5000, 4300) + 3);
+    s.vel.z = 12;
+    for (let i = 0; i < 100 && !s.crashed; i++) await sleep(20);
+    out.crashed = s.crashed;
+    flight.reset();
+    await sleep(700);
+    out.stands = !s.crashed && Math.abs(-s.pos.z - t.heightAt(s.pos.x, s.pos.y)) < 0.3;
+    pick('Race vibes');
+    out.same = picture() === before;
+    out.left = r.terrain === null;
+    poller.poll = poll;
+    Object.assign(mapping.channels, channels);
+    return out;
+  })()`);
+  check(
+    'long range: says it is building, then puts a quad on a mountain',
+    range.said && range.gone && range.ground && range.up > 300 && Math.abs(range.agl) < 0.2 && range.armed && range.course,
+    `standing at ${range.up.toFixed(0)} m, ${range.agl.toFixed(2)} m above the ground; no race to start`,
+  );
+  check(
+    'long range: ground, trees and the train are drawn',
+    range.stats.patches > 20 && range.stats.props > 100 && range.stats.cars > 0 && range.err === 0,
+    JSON.stringify(range.stats),
+  );
+  check('long range: a flight there replays to the same end, train and all', range.kept && range.flew > 2 && range.verify === null, `${range.flew.toFixed(1)} m/s, ${range.verify === null ? 'identical' : range.verify}`);
+  check('long range: a crash puts you back on your feet', range.crashed && range.stands, 'on level ground, not where it lay');
+  check('and leaving it, Race vibes is drawn exactly as before', range.same && range.left, 'pixel for pixel');
+
   // Flight replays: a flight is its stick commands, re-flown on demand. Flown
   // here through the real tick with a fake radio (a race start, the hole shot,
   // an abort and a disarm), then watched in the Replays tab, where the re-fly
