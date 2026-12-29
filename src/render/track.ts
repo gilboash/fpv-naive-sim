@@ -10,6 +10,7 @@
  */
 
 import { MeshBuilder } from './mesh.ts';
+import { MARKER_HALF_H, MARKER_HALF_W, MARKERS } from '../terrain/route.ts';
 import { alpineReady, alpineWorld, START, SUN, VOLCANO, type World } from '../terrain/alpine.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import { courseFromSpec, type TrackSpec } from './track-spec.ts';
@@ -1307,14 +1308,27 @@ export const VD_TRACKS: Track[] = [vdTrack(wingateFril2027R3)];
  */
 export const FAMOUS_TRACKS: Track[] = FAMOUS_TRACK_SPECS.map(trackFromSpec);
 
+/** The marked way round the mountains, there only while a race is on. */
+const rangeRoute: Course = {
+  name: 'Long range',
+  start: START,
+  route: true,
+  defaultLaps: 1,
+  checkpoints: MARKERS.map(([north, east, up, dirN, dirE, label]) => ({
+    kind: 'gate', north, east, up, dirN, dirE, halfWidth: MARKER_HALF_W, halfHeight: MARKER_HALF_H, frame: 'none', label, within: 170,
+  })),
+};
+
 /**
- * Long range: 8 km of mountains, no gates and no clock. Ice, a pine valley and
- * its lake, a red canyon, a volcano and golden larches, joined by one valley.
+ * Long range: 8 km of mountains to cruise. Ice, a pine valley and its lake, a
+ * red canyon, a volcano and golden larches, joined by one valley. Nothing
+ * stands on it to say where to go; starting a race hangs up arrows to follow.
  */
 export const longRange: Track = {
   name: 'Long range',
   start: START,
   ready: alpineReady,
+  course: rangeRoute,
   mountains: () => ({
     world: alpineWorld(),
     sun: [SUN[1], SUN[2], -SUN[0]],
@@ -1337,3 +1351,6 @@ export const TRACKS: Track[] = [
   freestyleHard,
   longRange,
 ];
+
+/** Where someone who has never picked a map starts. By name, not by place in the list. */
+export const DEFAULT_TRACK: Track = longRange;

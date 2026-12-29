@@ -33,6 +33,7 @@ import { AuxControl } from './aux-control.ts';
 import { Tabs } from './tabs.ts';
 import { clearStored, describeStored } from './reset-all.ts';
 import { RacePanel } from './race-panel.ts';
+import { routeArrows } from './race/guide.ts';
 import { applyRates, AXIS_ROLL, AXIS_PITCH, AXIS_YAW } from './flight/rates.ts';
 import { SceneView } from './scene-view.ts';
 import {
@@ -130,11 +131,11 @@ const flight = new FlightPanel(
 );
 const auxControl = new AuxControl();
 const switchDetector = new SwitchDetector(poller);
-const scene = new SceneView($('scene-view'), flight.sim);
 // The pilot's own tracks join the built-in ones. SceneView draws a track and
-// has no opinion about where the list came from.
-scene.tracks = allTracks;
-scene.fillTracks();
+// has no opinion about where the list came from. Handed over at the start: set
+// afterwards, as it was until 1.8.1, the stored map was looked for in a list of
+// one, so every reload went back to the first map.
+const scene = new SceneView($('scene-view'), flight.sim, allTracks);
 const tune = new TunePanel($('tune-panel'), flight.sim, $('pid-panel'));
 const racePanel = new RacePanel($('race-panel'), flight.sim);
 racePanel.onArmAtStart = () => {
@@ -152,6 +153,7 @@ replays.recorder.context = () => ({
     tiltDeg: scene.renderer?.camera.tiltDeg ?? 25,
     shutterMs: scene.renderer?.motionBlur.shutterMs ?? 0,
     stickMode: mapping.mode,
+    arrows: scene.arrows,
   },
 });
 scene.addControl(replays.flyControl);
@@ -171,7 +173,8 @@ scene.onTrackChange = (track) => {
   telemetry.noteMap(track.name);
 };
 racePanel.setCourse(scene.track.course ?? null);
-telemetry.noteMap(scene.track.name);
+// A map still being built reports itself through onTrackChange.
+if (!scene.building) telemetry.noteMap(scene.track.name);
 // The scene owns where the quad belongs once a track is loaded, and which of
 // the reset modes is in force.
 flight.onReset = () => {
@@ -753,7 +756,12 @@ function render(tNow: number): void {
   scene.setRacing(raceOn);
 
   const active = racePanel.race.state === 'running' ? racePanel.race.activeCheckpoint : null;
-  scene.setNextCheckpoint(active);
+  // A long route has arrows instead, racing or cruising, for as long as they are wanted.
+  const route = scene.track.course?.route && !scene.building ? scene.track.course : null;
+  const arrows = route && scene.arrows ? routeArrows(route, racePanel.race, flight.sim, scene.mountains?.size ?? 0) : [];
+  if (route) {
+    scene.setNextCheckpoint(arrows[0] ?? null, arrows);
+  } else scene.setNextCheckpoint(active);
   // For "reset to last gate": the checkpoint before the one due, once the hole
   // shot has been taken (before it there is nothing to go back to).
   {
@@ -764,7 +772,7 @@ function render(tNow: number): void {
       : null;
     scene.setLastPassed(last, active);
   }
-  scene.osd.render(racePanel.race, flight.sim, crashRecover);
+  scene.osd.render(racePanel.race, flight.sim, crashRecover, scene.lens, arrows[0]);
   touch?.render(mapping.mode, poller.connected);
   if (tabs.visible('fly')) scene.updateSticks(commands, mapping.mode);
 

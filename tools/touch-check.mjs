@@ -27,7 +27,7 @@ const quit = (code) => {
   try { rmSync(profile, { recursive: true, force: true }); } catch { /* best effort */ }
   process.exit(code);
 };
-setTimeout(() => { console.log('timed out'); quit(2); }, 120_000);
+setTimeout(() => { console.log('timed out'); quit(2); }, 240_000);
 
 let page;
 for (let i = 0; i < 100 && !page; i++) {
@@ -63,7 +63,12 @@ const check = (name, ok, detail = '') => {
 
 /** The radio this machine may have plugged in is kept out of it. */
 const noRadio = `(() => { const p = globalThis.__fpvsim.poller; p.poll = () => {}; p.connected = false; })()`;
-const load = async () => { await send('Page.navigate', { url: URL_TO_CHECK }); await sleep(3000); await ev(noRadio); await sleep(150); };
+const load = async () => { 
+  await send('Page.navigate', { url: URL_TO_CHECK });
+  await sleep(600);
+  for (let k = 0; k < 80 && !(await ev(`!!globalThis.__fpvsim && document.readyState === 'complete'`).catch(() => false)); k++) await sleep(250);
+  await sleep(1200);
+  await ev(noRadio); await sleep(150); };
 const screen = (width, height, phone) => send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: phone });
 const fingers = (type, points) => send('Input.dispatchTouchEvent', { type, touchPoints: points });
 const centre = (sel) => ev(`(() => { const r = document.querySelector('${sel}').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()`);
@@ -81,8 +86,20 @@ try {
   await send('Page.bringToFront');
   await send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
-  console.log('\n\x1b[1mOn a computer\x1b[0m');
+  console.log('\n\x1b[1mA first visit\x1b[0m');
   await screen(1280, 800, false);
+  await load();
+  for (let k = 0; k < 40 && !(await ev(`!!globalThis.__fpvsim.scene.renderer.terrain`)); k++) await sleep(250);
+  const fresh = await ev(`(() => { const { scene, flight, racePanel } = globalThis.__fpvsim; return { map: scene.track.name, shown: document.querySelector('#scene-view select').value,
+    up: Math.round(-flight.sim.pos.z), course: racePanel.race.course.name, laps: racePanel.race.laps, arrows: document.getElementById('route-arrows').checked }; })()`);
+  check('lands on long range, on the mountain, arrows on', fresh.map === 'Long range' && fresh.shown === 'Long range' && fresh.up > 700 && fresh.course === 'Long range' && fresh.laps === 1 && fresh.arrows, f(fresh));
+  // Leaving in the first seconds is not a crash, and must not be taken for one.
+  await load();
+  await load();
+  check('and again after leaving while it was loading', (await ev(`globalThis.__fpvsim.scene.track.name`)) === 'Long range');
+  await ev(`localStorage.setItem('fpvsim.scene.v1', JSON.stringify({ version: 1, fovDeg: 75, tiltDeg: 25, trackName: 'Race vibes' }))`);
+
+  console.log('\n\x1b[1mOn a computer\x1b[0m');
   await load();
   const pc = await ev(`(() => ({
     none: globalThis.__fpvsim.touch === null, layer: !!document.querySelector('.touch-layer, .touch-enter'),
@@ -249,6 +266,28 @@ try {
   await ev(`(() => { const b = document.getElementById('touch-enabled'); b.checked = false; b.onchange(); })()`);
   await sleep(100);
   check('switched off, the picture is as it was', await ev(`getComputedStyle(document.querySelector('.fpv-overlay')).display !== 'none' && getComputedStyle(document.querySelector('.touch-enter')).display === 'none'`));
+
+  console.log('\n\x1b[1mThe map is remembered\x1b[0m');
+  const remember = (name, dying) => ev(`(() => { const k = 'fpvsim.scene.v1'; const v = JSON.parse(localStorage.getItem(k) ?? '{"version":1,"fovDeg":75,"tiltDeg":25}');
+    v.trackName = ${JSON.stringify(name)}; localStorage.setItem(k, JSON.stringify(v)); ${dying ? "addEventListener('pagehide', () => localStorage.setItem('fpvsim.building.v1', '1'));" : ''} })()`);
+  const where = () => ev(`(() => { const { scene, racePanel } = globalThis.__fpvsim; return { map: scene.track.name, shown: document.querySelector('#scene-view select').value, course: racePanel.race.course.name,
+    hills: !!scene.renderer.terrain, note: localStorage.getItem('fpvsim.building.v1') }; })()`);
+  await remember('Circle');
+  await load();
+  const circle = await where();
+  check('a reload comes back to the map you picked', circle.map === 'Circle' && circle.shown === 'Circle' && circle.course === 'Circle', f(circle));
+  await remember('Long range');
+  await load();
+  for (let k = 0; k < 40 && !(await where()).hills; k++) await sleep(250);
+  await sleep(3500);
+  const hills = await where();
+  check('the mountains too', hills.map === 'Long range' && hills.shown === 'Long range' && hills.hills && hills.note === null, f(hills));
+  await remember('Long range', true);
+  await load();
+  const safe = await where();
+  check('unless they brought the page down last time: then Race vibes', safe.map === 'Race vibes' && safe.shown === 'Race vibes' && !safe.hills && safe.note === null, f(safe));
+  await load();
+  check('and it stays there until you pick another', (await where()).map === 'Race vibes');
 
   check('no page errors', problems.length === 0, problems.join(' | '));
 } catch (e) {

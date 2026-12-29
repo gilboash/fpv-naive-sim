@@ -1934,6 +1934,22 @@ trees, green lakes, lava)... a long map", then "maybe also a train".
   level on a slope starts it tumbling.
 - `telemetry.altitude` is height above the ground under the quad, on every map.
 - To look at it: headless Chrome with `--use-angle=metal` uses the real GPU.
+- **The route (1.8.1)** is a `Course` with `route: true`: one lap, arrows only
+  (`buildRouteArrows`, the next three), distance on the OSD and a pointer when the next
+  is out of the picture (`src/race/guide.ts`). First built as big frames with masts;
+  Gilboa: "I prefer arrows that are permissive and not blocking the view". So
+  `Gate.within` counts from 170 m at any height, and `Race.follow` lets a corner be cut
+  by two arrows. Shown while cruising too (`aheadFrom`, worked out from the position
+  alone so a replay agrees), with a per-pilot switch that any map with a route gets
+  (Gilboa: "enabled by default", "long range category in general"). The points are numbers in
+  `src/terrain/route.ts` because the list of maps is read before the mountains exist;
+  re-run `tools/range-route.ts` if alpine.ts changes the ground (flight-check says so).
+- **The stored map was never restored until 1.8.1**: `scene.tracks` was set after the
+  constructor had looked the name up in a list of one. It goes in by argument now.
+- **Long range is the default map since 1.8.1** (Gilboa; `DEFAULT_TRACK` in track.ts, the
+  list still starts with Race vibes). It only reaches someone with no stored map. A map
+  that is slow to build leaves `fpvsim.building.v1` while it loads, cleared on `pagehide`;
+  still there at the next visit means the page died, so Race vibes loads and is stored.
 
 ## Touch sticks (2026-12-29, web 1.7.0)
 

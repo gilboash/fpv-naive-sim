@@ -930,6 +930,16 @@ a.button-link { display: inline-block; padding: 6px 12px; border-radius: 6px; ba
   .sister-link span { display: none; }
 }
 
+/* The way to a route's next arrow while it is out of the picture. */
+.osd-pointer {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  font-size: 26px;
+  line-height: 1;
+  color: #35e07a;
+}
+
 /* While the long-range map is being worked out. */
 .fpv-building {
   position: absolute;

@@ -379,6 +379,7 @@ export class Renderer {
   private markerEbo: WebGLBuffer | null = null;
   private markerKey = '';
   private markerCp: Checkpoint | null = null;
+  private routeAhead: readonly Checkpoint[] = [];
 
   private proj: Mat4 = mat4();
   private view: Mat4 = mat4();
@@ -486,16 +487,19 @@ export class Renderer {
    * Built in world space, so it needs no model matrix. Rebuilt only when the
    * checkpoint changes — a few times a lap, not sixty times a second.
    */
-  setNextCheckpoint(cp: Checkpoint | null): void {
-    const key = cp === null ? '' : JSON.stringify(cp);
+  setNextCheckpoint(cp: Checkpoint | null, ahead: readonly Checkpoint[] = []): void {
+    const key = cp === null ? '' : JSON.stringify(ahead.length > 0 ? ahead : cp);
     if (key === this.markerKey) return;
     this.markerKey = key;
     this.markerCp = cp;
+    // Arrows are drawn for where the camera is, so render() makes them.
+    this.routeAhead = ahead;
+    if (ahead.length > 0) return;
     if (cp === null) {
       this.marker = null;
       return;
     }
-    this.uploadMarker(cp.kind === 'gate' ? buildGateMarker(cp) : buildFlagMarker(cp));
+    this.uploadMarker(cp.kind === 'flag' ? buildFlagMarker(cp) : buildGateMarker(cp));
   }
 
   /**
@@ -512,6 +516,8 @@ export class Renderer {
    * about the one checkpoint where the side you are on means above or below.
    */
   markerTint(cp: Checkpoint, sim: FlightSim): 'green' | 'red' {
+    // An arrow has no wrong side.
+    if (cp.kind === 'gate' && cp.within) return 'green';
     const up = cp.kind === 'gate' ? cp.up : cp.height;
     const dU = cp.kind === 'gate' ? (cp.dirU ?? 0) : 0;
     const ahead =
@@ -721,17 +727,20 @@ export class Renderer {
     gl.depthMask(true);
     gl.useProgram(this.program);
 
+    // Which copy of a repeating world the camera is in.
+    let copyX = 0;
+    let copyZ = 0;
     if (this.terrain) {
       this.terrain.draw(this.viewProj, [ex, ey, ez], sun, haze, this.skyCube, sim.clock);
       gl.useProgram(this.program);
       // Buildings stand in one copy of the repeating world: draw them at the nearest.
       const L = this.terrainSize;
-      const sx = Math.round((ex - L / 2) / L) * L;
-      const sz = Math.round((ez + L / 2) / L) * L;
+      copyX = Math.round((ex - L / 2) / L) * L;
+      copyZ = Math.round((ez + L / 2) / L) * L;
       this.shifted.set(this.viewProj);
-      for (let i = 0; i < 4; i++) this.shifted[12 + i]! += this.viewProj[i]! * sx + this.viewProj[8 + i]! * sz;
+      for (let i = 0; i < 4; i++) this.shifted[12 + i]! += this.viewProj[i]! * copyX + this.viewProj[8 + i]! * copyZ;
       gl.uniformMatrix4fv(this.uViewProj, false, this.shifted);
-      gl.uniform3f(this.uCamPos, ex - sx, ey, ez - sz);
+      gl.uniform3f(this.uCamPos, ex - copyX, ey, ez - copyZ);
     }
 
     if (this.scene && this.scene.count > 0) {
@@ -747,6 +756,7 @@ export class Renderer {
     // The next-checkpoint marker, folded into its own matrix. Unlit and drawn
     // without fog so it stays readable from the far end of the course, which is
     // exactly where a pilot needs it.
+    if (this.routeAhead.length > 0) this.uploadMarker(buildRouteArrows(this.routeAhead, [ex - copyX, ey, ez - copyZ]));
     if (this.marker && this.marker.count > 0 && this.markerCp) {
       // Green from the side you are meant to take it from, red from the other.
       // The marker geometry is drawn in white and tinted here, so telling a
@@ -1100,6 +1110,53 @@ export function buildGateMarker(gate: Gate): MeshData {
   // this is the gate, and green means you are on the side you take it from.
   // An arrow through the aperture was large, cluttered the thing a pilot is
   // trying to aim at, and said what the colour now says more quietly.
+  return m.build();
+}
+
+/**
+ * A long route's arrows: the next few, each hung over the valley at its point and
+ * pointing the way on as a road sign does, up for straight ahead and leaning for a
+ * turn. That is all there is. Frames and masts were tried and hid the view people
+ * come here for (Gilboa, 2026-12-29).
+ *
+ * They face the camera (`eye`, render space) and keep a small steady size on the
+ * screen, about 1/25 of its height: at their true size one half a kilometre off is
+ * a speck. One counts from 170 m away and is gone by then, so none looms up.
+ */
+export function buildRouteArrows(ahead: readonly Checkpoint[], eye: readonly [number, number, number]): MeshData {
+  const m = new MeshBuilder();
+  // Farthest first, since nothing here hides anything else.
+  for (let i = ahead.length - 2; i >= 0; i--) {
+    const [cp, then] = [ahead[i]!, ahead[i + 1]!];
+    if (cp.kind !== 'gate') continue;
+    const { north, east, up } = cp;
+    // The way to it from here, and from it to the next: the turn between them.
+    const vn = north + eye[2];
+    const ve = east - eye[0];
+    const flat = Math.hypot(vn, ve) || 1;
+    const [dn, de] = [vn / flat, ve / flat];
+    const [n, e] = [then.north - north, then.east - east];
+    const turn = Math.atan2(-n * de + e * dn, n * dn + e * de);
+    const [c, s] = [Math.cos(turn), Math.sin(turn)];
+    const size = Math.max(6, Math.hypot(flat, up - eye[1]) * ([0.034, 0.022, 0.015][i] ?? 0.015));
+    const at = (x: number, y: number): [number, number, number] => {
+      const [a, b] = [(x * c + y * s) * size, (y * c - x * s) * size];
+      return [east + dn * a, up + 9 + size + b, -(north - de * a)];
+    };
+    // One stroke in the arrow's own plane, `w` to each side and as much past its ends.
+    const stroke = (x0: number, y0: number, x1: number, y1: number, w: number, shade: number): void => {
+      const l = Math.hypot(x1 - x0, y1 - y0);
+      const [ux, uy] = [((x1 - x0) / l) * w, ((y1 - y0) / l) * w];
+      const col: [number, number, number] = [shade, shade, shade];
+      m.quadColored(at(x0 - ux - uy, y0 - uy + ux), at(x1 + ux - uy, y1 + uy + ux), at(x1 + ux + uy, y1 + uy - ux), at(x0 - ux + uy, y0 - uy - ux), col, col, col, col);
+    };
+    // A dark edge first, so it shows on snow as well as on forest.
+    for (const [w, shade] of [[0.23, 0.06], [0.12, [1, 0.8, 0.65][i] ?? 0.65]] as const) {
+      stroke(0, -0.85, 0, 0.7, w, shade);
+      stroke(-0.62, 0.15, 0, 0.8, w, shade);
+      stroke(0.62, 0.15, 0, 0.8, w, shade);
+    }
+  }
   return m.build();
 }
 

@@ -15,6 +15,7 @@ import { kronos, racer5 } from '../src/flight/airframe.ts';
 import { alpineWorld, START as RANGE_START, WATER } from '../src/terrain/alpine.ts';
 import { layOnSlope } from '../src/terrain/stand.ts';
 import { CARS, TRAIN_SPEED } from '../src/terrain/railway.ts';
+import { aheadFrom, nextText, sight } from '../src/race/guide.ts';
 import { softCommand, softThrottle, ThumbStick } from '../src/touch-math.ts';
 import { defaultRates, applyRates, AXIS_ROLL, RATE_FIELDS, type RateProfile } from '../src/flight/rates.ts';
 import { defaultPids, RateController } from '../src/flight/pid.ts';
@@ -29,7 +30,7 @@ import {
   raceVibesCourse,
   type Course,
 } from '../src/race/course.ts';
-import { freestyle, raceField, TRACKS, trackFromSpec } from '../src/render/track.ts';
+import { DEFAULT_TRACK, freestyle, raceField, TRACKS, trackFromSpec } from '../src/render/track.ts';
 import { respawnPose } from '../src/race/respawn.ts';
 import { clearance as clearSpot } from '../src/flight/collision.ts';
 import { validateTrackSpec } from '../src/render/track-spec.ts';
@@ -1600,9 +1601,9 @@ section('Race: the drawn gates are the timed gates');
   );
 
   ok(
-    'the race map is the one a first-time visitor lands on',
-    TRACKS[0] === raceField,
-    'and SceneView names it rather than indexing into the list',
+    'a first-time visitor lands on long range, and Race vibes heads the list',
+    DEFAULT_TRACK.name === 'Long range' && TRACKS[0] === raceField,
+    'SceneView names its default rather than indexing into the list',
   );
 
   ok(
@@ -1613,8 +1614,7 @@ section('Race: the drawn gates are the timed gates');
   // The rule rather than a count: a map carries a course exactly when it is not
   // a freestyle map. Counting broke the moment a second freestyle map arrived,
   // which is the sort of check that fails for being right.
-  // Nor is a mountain map: there is nothing on it to time.
-  const miscarried = TRACKS.filter((t) => (t.name.startsWith('Freestyle') || t.mountains !== undefined) === (t.course !== undefined));
+  const miscarried = TRACKS.filter((t) => t.name.startsWith('Freestyle') === (t.course !== undefined));
   ok(
     'a map carries a course exactly when it is not a freestyle map',
     miscarried.length === 0 && freestyle.course === undefined,
@@ -2437,12 +2437,14 @@ section('Respawn at the last gate: past it, on the passing side, facing the next
       const diff = Math.abs(Math.atan2(Math.sin(want - got), Math.cos(want - got)));
       if (Math.hypot(next.east - p.east, next.north - p.north) > 0.5 && diff > 0.01) bad.push(`${where}: facing ${(diff * 57.3).toFixed(0)} deg off`);
       // the scene's placement: pushed clear, then a second on the ground must not crash
-      const spot = clearSpot(obs, p.north, p.east, 0.5, 1.2);
+      const land = obs.find((o) => o.kind === 'terrain');
+      const spot = land ? land.standingSpot(p.north, p.east) : clearSpot(obs, p.north, p.east, 0.5, 1.2);
       const sim = new FlightSim(kronos());
       sim.obstacles = obs;
       sim.reset(p.yawDeg);
       sim.pos.x = spot.north;
       sim.pos.y = spot.east;
+      if (land) layOnSlope(sim, land, p.yawDeg);
       run(sim, sticks(), 1);
       if (sim.crashed || Math.hypot(sim.pos.x - spot.north, sim.pos.y - spot.east) > 0.3) bad.push(`${where}: not a clean spot`);
       checked++;
@@ -2960,6 +2962,7 @@ section('Flight replays: record the sticks, re-fly them');
 
 // ------------------------------------------------------------- long range
 
+const fmtMin = (s: number): string => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 section('Long range: ground that is not flat');
 {
   const w = alpineWorld();
@@ -3055,6 +3058,80 @@ section('Long range: ground that is not flat');
   parked.clock = clock;
   drop(parked, 4);
   ok('left on the rails, it is hit by the train', parked.crashed && parked.crashSpeed > 10, `at ${parked.crashSpeed.toFixed(0)} m/s`);
+
+  // The marked route. Its heights are kept as numbers, so they can go stale.
+  const course = range.course!;
+  let low = Infinity;
+  let lofty = 0;
+  course.checkpoints.forEach((cp) => {
+    if (cp.kind !== 'gate') return;
+    for (let x = -cp.halfWidth; x <= cp.halfWidth; x += 2) low = Math.min(low, cp.up - cp.halfHeight - t.heightAt(cp.north - cp.dirE * x, cp.east + cp.dirN * x));
+    lofty = Math.max(lofty, cp.up - cp.halfHeight - t.heightAt(cp.north, cp.east));
+  });
+  ok('every point of the route is clear of the ground, and not far off it', low > 0.5 && lofty < 25, `${course.checkpoints.length} points, lowest edge ${low.toFixed(1)} m up, highest ${lofty.toFixed(0)} (re-run tools/range-route.ts if the ground has changed)`);
+  const race = new Race(course);
+  race.setDt(0.01);
+  race.start(0);
+  const stops = [...course.checkpoints, course.checkpoints[0]!].map((cp) => [cp.north, cp.east, cp.kind === 'gate' ? cp.up : 0] as const);
+  let from = [course.start.north, course.start.east, t.heightAt(course.start.north, course.start.east) + 5] as readonly [number, number, number];
+  race.step(...from, 0.01);
+  // Thirty metres a second from the middle of each to the middle of the next, and a little through the last.
+  const beyond = course.checkpoints[0]!;
+  stops.push([beyond.north + beyond.dirN * 20, beyond.east + beyond.dirE * 20, stops[0]![2]]);
+  for (const to of stops) {
+    const n = Math.ceil(Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]) / 0.3);
+    for (let i = 1; i <= n; i++) race.step(from[0] + ((to[0] - from[0]) * i) / n, from[1] + ((to[1] - from[1]) * i) / n, from[2] + ((to[2] - from[2]) * i) / n, 0.01);
+    from = to;
+  }
+  ok('and flown point to point, once round finishes the race', race.state === 'finished' && race.laps === 1, `${race.state}, ${fmtMin(race.time)} at 30 m/s`);
+
+  // Permissive on purpose: wide, high, backwards and corners cut all count.
+  const cps = course.checkpoints;
+  const started = (): Race => {
+    const r = new Race(course);
+    r.setDt(0.01);
+    r.start(0);
+    r.step(0, 0, 0, 0.01);
+    r.step(cps[0]!.north, cps[0]!.east, 900, 0.01);
+    return r;
+  };
+  const wide = started();
+  const [a1, a2, a3, a4] = [cps[1]!, cps[2]!, cps[3]!, cps[4]!];
+  wide.step(a1.north - a1.dirE * 160, a1.east + a1.dirN * 160, 1200, 0.01);
+  const afterWide = wide.next;
+  wide.step((a2.north + a3.north) / 2, (a2.east + a3.east) / 2, 500, 0.01);
+  const between = wide.next;
+  wide.step(a4.north, a4.east, 500, 0.01);
+  ok('an arrow counts from 160 m to the side and 600 m up', afterWide === 2, `next is ${afterWide + 1}`);
+  ok('halfway between two arrows does not', between === 2, `next is ${between + 1}`);
+  ok('and cutting a corner carries on from the arrow you reach', wide.next === 5, `next is ${wide.next + 1}`);
+
+  // The same arrows for someone just cruising, from where they are.
+  const first = (n: number, e: number): number => cps.indexOf(aheadFrom(course, n, e, 4, t.size)[0]!);
+  const midway = (i: number): number => first((cps[i]!.north + cps[i + 1]!.north) / 2, (cps[i]!.east + cps[i + 1]!.east) / 2);
+  ok('cruising: the first arrow at the take-off, then always the next one on',
+    first(course.start.north, course.start.east) === 0 && [...Array(39).keys()].every((i) => midway(i) === i + 1 && first(cps[i]!.north, cps[i]!.east) === i + 1),
+    'all 40 stretches');
+  ok('and the same one world over', first(cps[9]!.north + 30 + t.size, cps[9]!.east - t.size) === 10, 'the world repeats, so the route does');
+
+  const eye = at(5000, 6000, 300, 0);
+  const gate = (n: number, e: number, up: number): Gate => ({ kind: 'gate', north: n, east: e, up, dirN: 1, dirE: 0, halfWidth: 20, halfHeight: 13 });
+  const way = (n: number, e: number, up: number): number | null => {
+    const s = sight(eye, gate(n, e, up), 0, 75, 16 / 9);
+    return s.seen ? null : s.way;
+  };
+  const seen = sight(eye, gate(5400, 6050, 320), 0, 75, 16 / 9);
+  const deg = (v: number | null): string => (v === null ? 'in view' : `${((v * 180) / Math.PI).toFixed(0)}`);
+  // 50 m right and 20 up at 400 m ahead, through a 75 degree lens.
+  const half = 400 * Math.tan((37.5 * Math.PI) / 180);
+  ok('the screen marks the next one where it is', seen.seen && Math.abs(seen.x - 50 / (half * 16 / 9)) < 1e-6 && Math.abs(seen.y - 20 / half) < 1e-3, seen.seen ? `${seen.x.toFixed(3)}, ${seen.y.toFixed(3)}` : 'not seen');
+  ok('and otherwise says which way: right, left, up, down',
+    Math.abs(way(5000, 6400, 300)! - Math.PI / 2) < 0.01 && Math.abs(way(5000, 5600, 300)! + Math.PI / 2) < 0.01 && Math.abs(way(5010, 6000, 700)!) < 0.01 && Math.abs(Math.abs(way(5010, 6000, 60)!) - Math.PI) < 0.01,
+    [way(5000, 6400, 300), way(5000, 5600, 300), way(5010, 6000, 700), way(5010, 6000, 60)].map(deg).join(', '));
+  const told = new Race(course);
+  told.start(0);
+  told.step(0, 0, 0, 0.001);
+  ok('the screen names the place and the distance', /^GLACIER {2}1\/\d+ {2}[\d.]+ k?m$/.test(nextText(told, eye)), nextText(told, eye));
 
   // A replayed flight has to meet the same train.
   const a = at(c0.n, c0.e, c0.u + 30);

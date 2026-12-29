@@ -724,6 +724,9 @@ function plant(
 /** Take-off: high on the ice, facing down the first valley. */
 export const START = { north: 6320, east: 4080, yawDeg: 60 };
 
+/** The valley's line, closely spaced: what the marked route follows (tools/range-route.ts). */
+export const routeLine = (): number[][] => curve(ROUTE, 60, true);
+
 let made: World | null = null;
 /** Whether the world is there already, so asking for it costs nothing. */
 export const alpineReady = (): boolean => made !== null;

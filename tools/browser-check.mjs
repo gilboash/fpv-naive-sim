@@ -141,6 +141,13 @@ const main = async () => {
   await send(ws, 'Log.enable', {}, sessionId);
   await send(ws, 'Page.enable', {}, sessionId);
 
+  // On the race map: most of what follows is about gates, and was written when it was
+  // where everyone started. The default itself is checked in touch-check.mjs.
+  // Once: the reset check near the end reloads and has to find nothing stored.
+  await send(ws, 'Page.addScriptToEvaluateOnNewDocument', { source: `if (!sessionStorage.getItem('checked')) {
+    sessionStorage.setItem('checked', '1');
+    localStorage.setItem('fpvsim.scene.v1', JSON.stringify({ version: 1, fovDeg: 75, tiltDeg: 25, trackName: 'Race vibes' }));
+  }` }, sessionId);
   await send(ws, 'Page.navigate', { url: URL_TO_CHECK }, sessionId);
   await sleep(3500); // let the module load, the worker start, and rAF settle
 
@@ -2306,7 +2313,7 @@ const main = async () => {
   // would, flown, replayed, and left again, after which the first map has to look
   // exactly as it did before.
   const range = await evaluate(`(async () => {
-    const { scene, flight, poller, mapping, replays, tabs } = globalThis.__fpvsim;
+    const { scene, flight, poller, mapping, replays, tabs, racePanel } = globalThis.__fpvsim;
     const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const poll = poller.poll;
     const channels = JSON.parse(JSON.stringify(mapping.channels));
@@ -2335,7 +2342,15 @@ const main = async () => {
     };
     tabs.show('fly');
     pick('Race vibes');
+    // Another map first: that clears any results table an earlier check left, which
+    // widens the page and the picture with it.
+    pick('Circle');
+    pick('Race vibes');
     const before = picture();
+    const box = document.getElementById('route-arrows');
+    const offered = () => box.closest('label').style.display !== 'none';
+    out.elsewhere = offered();
+    const size0 = r.canvas.width + 'x' + r.canvas.height;
     pick('Long range');
     out.said = !!document.querySelector('.fpv-building');
     for (let i = 0; i < 300 && document.querySelector('.fpv-building'); i++) await sleep(50);
@@ -2350,7 +2365,17 @@ const main = async () => {
     r.render(s);
     out.stats = { ...r.terrain.stats };
     out.err = gl.getError();
-    out.course = document.querySelector('#race-panel button').disabled;
+    // Bare until a race is on; then once round, and the lap count comes back after.
+    const lapsBox = document.querySelector('#race-panel input');
+    const until = async (f) => { for (let i = 0; i < 100 && !f(); i++) await sleep(50); return f(); };
+    out.offered = offered() && box.checked;
+    out.cruising = await until(() => r.markerTriangleCount > 0);
+    box.click();
+    out.hidden = await until(() => r.markerTriangleCount === 0);
+    out.storedOff = JSON.parse(localStorage.getItem('fpvsim.scene.v1')).arrows === false;
+    box.click();
+    out.back = await until(() => r.markerTriangleCount > 0);
+    out.laps = lapsBox.value;
     // Two seconds of flight, then the replay of it has to end in the same place.
     fake[1] = -0.45;
     fake[3] = 0.1;
@@ -2380,8 +2405,16 @@ const main = async () => {
     flight.reset();
     await sleep(700);
     out.stands = !s.crashed && Math.abs(-s.pos.z - t.heightAt(s.pos.x, s.pos.y)) < 0.3;
+    document.querySelector('#race-panel button').click();
+    await sleep(3000);
+    await until(() => racePanel.race.state === 'running' && document.querySelector('.osd-next').textContent !== '');
+    out.route = { state: racePanel.race.state, next: document.querySelector('.osd-next').textContent };
+    document.querySelector('#race-panel button').click();
     pick('Race vibes');
+    out.cleared = await until(() => r.markerTriangleCount === 0) && !offered();
+    out.lapsAfter = lapsBox.value;
     out.same = picture() === before;
+    out.sizes = [size0, r.canvas.width + 'x' + r.canvas.height];
     out.left = r.terrain === null;
     poller.poll = poll;
     Object.assign(mapping.channels, channels);
@@ -2389,8 +2422,8 @@ const main = async () => {
   })()`);
   check(
     'long range: says it is building, then puts a quad on a mountain',
-    range.said && range.gone && range.ground && range.up > 300 && Math.abs(range.agl) < 0.2 && range.armed && range.course,
-    `standing at ${range.up.toFixed(0)} m, ${range.agl.toFixed(2)} m above the ground; no race to start`,
+    range.said && range.gone && range.ground && range.up > 300 && Math.abs(range.agl) < 0.2 && range.armed,
+    `standing at ${range.up.toFixed(0)} m, ${range.agl.toFixed(2)} m above the ground`,
   );
   check(
     'long range: ground, trees and the train are drawn',
@@ -2399,7 +2432,17 @@ const main = async () => {
   );
   check('long range: a flight there replays to the same end, train and all', range.kept && range.flew > 2 && range.verify === null, `${range.flew.toFixed(1)} m/s, ${range.verify === null ? 'identical' : range.verify}`);
   check('long range: a crash puts you back on your feet', range.crashed && range.stands, 'on level ground, not where it lay');
-  check('and leaving it, Race vibes is drawn exactly as before', range.same && range.left, 'pixel for pixel');
+  check(
+    'long range: arrows from the start, with a switch that only long-range maps have',
+    !range.elsewhere && range.offered && range.cruising && range.hidden && range.storedOff && range.back && range.cleared,
+    'on by default, off and on again, remembered, gone on other maps',
+  );
+  check(
+    'long range: a race there is once round, and says how far the next arrow is',
+    range.laps === '1' && range.route.state === 'running' && / (m|km)$/.test(range.route.next) && range.lapsAfter !== '1',
+    `"${range.route.next}", ${range.laps} lap there and ${range.lapsAfter} after`,
+  );
+  check('and leaving it, Race vibes is drawn exactly as before', range.same && range.left, `pixel for pixel, ${range.sizes.join(' and ')}`);
 
   // Flight replays: a flight is its stick commands, re-flown on demand. Flown
   // here through the real tick with a fake radio (a race start, the hole shot,

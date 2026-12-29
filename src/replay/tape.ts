@@ -44,6 +44,8 @@ export interface TapeView {
   tiltDeg: number;
   shutterMs: number;
   stickMode: 1 | 2 | 3 | 4;
+  /** Were a long route's arrows showing? */
+  arrows?: boolean;
 }
 
 export interface FlightTape {

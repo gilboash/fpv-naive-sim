@@ -8,7 +8,7 @@
 
 import type { FlightSim } from './flight/sim.ts';
 import { Renderer } from './render/renderer.ts';
-import { raceField, type Track } from './render/track.ts';
+import { DEFAULT_TRACK, raceField, type Track } from './render/track.ts';
 import { clearance } from './flight/collision.ts';
 import type { Terrain } from './terrain/heightfield.ts';
 import { layOnSlope } from './terrain/stand.ts';
@@ -31,6 +31,8 @@ const RENAMED: Record<string, string> = {
 };
 
 const STORAGE_KEY = 'fpvsim.scene.v1';
+/** There while a slow map is loading; see avoidIfItDied. */
+const BUILDING_KEY = 'fpvsim.building.v1';
 
 interface StoredScene {
   version: 1;
@@ -45,6 +47,8 @@ interface StoredScene {
    * about the current order of a list.
    */
   trackName?: string;
+  /** Arrows along the route of a long-range map. Absent means on. */
+  arrows?: boolean;
   /** Legacy index, read once and migrated. */
   track?: number;
   resetMode: ResetMode;
@@ -89,7 +93,7 @@ export class SceneView {
   renderer: Renderer | null = null;
   private failure = '';
   /**
-   * The race course, by reference rather than by position.
+   * The default map, by reference rather than by position (long range since 1.8.1).
    *
    * This line said `TRACKS[2]`, which meant the circuit when it was written and
    * silently became the gate run when the race map went in at the front — the
@@ -97,7 +101,7 @@ export class SceneView {
    * *stored* map without anyone noticing it applied here too. Naming the track
    * cannot rot that way.
    */
-  track: Track = raceField;
+  track: Track = DEFAULT_TRACK;
   private sim: FlightSim;
   private statusEl: HTMLElement;
   private crashEl: HTMLElement;
@@ -152,10 +156,17 @@ export class SceneView {
   private tiltDeg = 25;
   // Medium by default (Gilboa, 2026-11-13: "looks great"); off is in Settings -> Video.
   private blur: BlurLevel = 'medium';
+  /** Show the way on maps with a route. On until the pilot wants the view to themselves. */
+  arrows = true;
+  private arrowsLabel!: HTMLElement;
 
-  constructor(root: HTMLElement, sim: FlightSim) {
+  /** `tracks` is needed here, not later: the stored map is looked up in it. */
+  constructor(root: HTMLElement, sim: FlightSim, tracks?: () => Track[]) {
     this.sim = sim;
+    if (tracks) this.tracks = tracks;
     this.loadSettings();
+    this.avoidIfItDied();
+    globalThis.addEventListener('pagehide', () => this.noteBuilding(false));
     // The canvas and its overlays share a positioned wrapper, which is also
     // what goes fullscreen — the sticks belong on the view, not beside it.
     this.stage = el('div', 'fpv-stage');
@@ -275,6 +286,21 @@ export class SceneView {
     this.restartBtn = restart;
     row.appendChild(restart);
 
+    // Only there on a map with a route to follow (loadTrack shows and hides it).
+    const arrowsBox = el<HTMLInputElement>('input');
+    arrowsBox.type = 'checkbox';
+    arrowsBox.id = 'route-arrows';
+    arrowsBox.checked = this.arrows;
+    arrowsBox.onchange = () => {
+      this.arrows = arrowsBox.checked;
+      this.saveSettings();
+    };
+    this.arrowsLabel = el('label', undefined);
+    this.arrowsLabel.append(arrowsBox, ' Arrows');
+    this.arrowsLabel.title = 'Small arrows that show the way along the route';
+    this.arrowsLabel.style.display = 'none';
+    row.appendChild(this.arrowsLabel);
+
     this.crashEl = el('span', 'crash-flag', '');
     // Anything added by the owner goes here: with the controls, and ahead of
     // the crash and frame-time readouts, which are status rather than settings
@@ -320,6 +346,7 @@ export class SceneView {
       if (Number.isFinite(st.fovDeg)) this.fovDeg = Math.max(50, Math.min(130, st.fovDeg));
       if (Number.isFinite(st.tiltDeg)) this.tiltDeg = Math.max(0, Math.min(60, st.tiltDeg));
       if (isBlurLevel(st.blur)) this.blur = st.blur;
+      this.arrows = st.arrows !== false;
       if (st.resetMode === 'start' || st.resetMode === 'inPlace' || st.resetMode === 'lastGate') this.resetMode = st.resetMode;
       const wanted = st.trackName ? RENAMED[st.trackName] ?? st.trackName : undefined;
       const byName = wanted ? this.tracks().find((t) => t.name === wanted) : undefined;
@@ -339,6 +366,34 @@ export class SceneView {
     }
   }
 
+  /**
+   * Did this map take the page down last time? One that is slow to build leaves a
+   * note while it loads, cleared once it is flying or if the pilot simply leaves.
+   * Finding it still there means a phone ran out of memory, and going straight back
+   * in would do it again at every visit, with no way out. So start on the light race
+   * map, and stay there until the pilot picks another.
+   */
+  private avoidIfItDied(): void {
+    if (!this.track.ready) return;
+    try {
+      if (localStorage.getItem(BUILDING_KEY) === null) return;
+      this.noteBuilding(false);
+      this.track = raceField;
+      this.saveSettings();
+    } catch {
+      /* private mode: there is no note to find */
+    }
+  }
+
+  private noteBuilding(on: boolean): void {
+    try {
+      if (on) localStorage.setItem(BUILDING_KEY, '1');
+      else localStorage.removeItem(BUILDING_KEY);
+    } catch {
+      /* private mode: then the map is not remembered either */
+    }
+  }
+
   private saveSettings(): void {
     try {
       const st: StoredScene = {
@@ -348,6 +403,7 @@ export class SceneView {
         trackName: this.track.name,
         resetMode: this.resetMode,
         blur: this.blur,
+        arrows: this.arrows,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(st));
     } catch {
@@ -373,6 +429,8 @@ export class SceneView {
   onTrackChange: ((track: Track) => void) | null = null;
 
   private picked = 0;
+  /** A map is on its way: `track` already names it, but it is not there yet. */
+  building = false;
   /**
    * Load a map, after saying so if it will take a while: the mountains are worked
    * out on the page's own thread, and a page that has stopped with no word on it
@@ -386,17 +444,23 @@ export class SceneView {
     }
     const note = el('div', 'fpv-building', 'BUILDING THE MOUNTAINS…');
     this.stage.appendChild(note);
+    this.building = true;
+    this.noteBuilding(true);
     setTimeout(() => {
       try {
         if (ticket === this.picked) this.loadTrack(track);
       } finally {
         note.remove();
+        this.building = false;
+        // Give it long enough to be drawn a few times: that is when memory runs out.
+        setTimeout(() => this.noteBuilding(false), 3000);
       }
     }, 60);
   }
 
   loadTrack(track: Track): void {
     this.track = track;
+    this.arrowsLabel.style.display = track.course?.route ? '' : 'none';
     // The collision volumes come back from the same build that made the mesh,
     // so the quad hits what it can see.
     const obstacles = this.renderer?.loadTrack(track);
@@ -463,10 +527,11 @@ export class SceneView {
   respawnAtLastGate(): void {
     if (!this.lastPassed) return;
     const p = respawnPose(this.lastPassed.at, this.lastPassed.toward);
-    const spot = clearance(this.sim.obstacles, p.north, p.east, 0.5, 1.2);
+    const spot = this.mountains?.standingSpot(p.north, p.east) ?? clearance(this.sim.obstacles, p.north, p.east, 0.5, 1.2);
     this.sim.reset(p.yawDeg);
     this.sim.pos.x = spot.north;
     this.sim.pos.y = spot.east;
+    this.standOnSlope(p.yawDeg);
   }
 
   /** Put the quad on the start line, disarmed and on the ground. */
@@ -479,7 +544,7 @@ export class SceneView {
   }
 
   /** The mountains under this map, if it has any. */
-  private get mountains(): Terrain | null {
+  get mountains(): Terrain | null {
     for (const o of this.sim.obstacles) if (o.kind === 'terrain') return o;
     return null;
   }
@@ -513,6 +578,11 @@ export class SceneView {
     this.sim.pos.x = spot.north;
     this.sim.pos.y = spot.east;
     this.standOnSlope(yaw);
+  }
+
+  /** What the camera sees, for pointing at a marker outside it. */
+  get lens(): { tiltDeg: number; fovDeg: number; aspect: number } {
+    return { tiltDeg: this.tiltDeg, fovDeg: this.fovDeg, aspect: this.canvas.width / Math.max(1, this.canvas.height) };
   }
 
   /** Stick positions, from the 30 Hz loop. Cheap, and not in the render path. */
@@ -616,8 +686,8 @@ export class SceneView {
   private exitBtn: HTMLButtonElement | null = null;
 
   /** Outline the next checkpoint, or clear it with null. */
-  setNextCheckpoint(cp: Checkpoint | null): void {
-    this.renderer?.setNextCheckpoint(cp);
+  setNextCheckpoint(cp: Checkpoint | null, ahead: readonly Checkpoint[] = []): void {
+    this.renderer?.setNextCheckpoint(cp, ahead);
   }
 
   render(): void {

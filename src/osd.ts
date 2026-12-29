@@ -12,6 +12,8 @@
 import type { Race } from './race/race.ts';
 import type { FlightSim } from './flight/sim.ts';
 import { fmt } from './race-panel.ts';
+import { nextText, sight } from './race/guide.ts';
+import type { Checkpoint } from './race/course.ts';
 
 const el = <T extends HTMLElement>(tag: string, cls?: string, text?: string): T => {
   const n = document.createElement(tag) as T;
@@ -26,6 +28,9 @@ export class Osd {
   private next: HTMLElement;
   private last: HTMLElement;
   private countdown: HTMLElement;
+  /** Which way to a route's next arrow; see guide(). */
+  private pointer: HTMLElement;
+  private readonly root: HTMLElement;
   private armWarn: HTMLElement;
   private battery: HTMLElement;
   private alt: HTMLElement;
@@ -36,6 +41,10 @@ export class Osd {
 
   constructor(parent: HTMLElement) {
     const root = el('div', 'osd');
+    this.root = root;
+    this.pointer = el('div', 'osd-pointer', '▲');
+    this.pointer.style.display = 'none';
+    root.appendChild(this.pointer);
 
     const topLeft = el('div', 'osd-tl');
     this.clock = el('span', 'osd-clock', '');
@@ -80,11 +89,13 @@ export class Osd {
   }
 
   /** @param crashRecover seconds until an automatic respawn, or <0 for none. */
-  render(race: Race, sim: FlightSim, crashRecover = -1): void {
+  render(race: Race, sim: FlightSim, crashRecover = -1, lens?: { tiltDeg: number; fovDeg: number; aspect: number }, ahead?: Checkpoint): void {
     const t = sim.telemetry;
     this.battery.textContent = `${t.batteryV.toFixed(1)}V  ${t.batteryA.toFixed(0)}A`;
     this.alt.textContent = `${t.altitude.toFixed(1)} m`;
     this.speed.textContent = `${(t.speed * 3.6).toFixed(0)} km/h`;
+
+    this.guide(race, sim, lens, ahead);
 
     // Nothing about a race arms the quad, and a pilot who starts one disarmed
     // watches the clock run while the sticks do nothing — with no hint as to
@@ -129,18 +140,28 @@ export class Osd {
     this.clock.textContent = fmt(race.time);
     this.lap.textContent = `LAP ${Math.min(race.lap + 1, race.laps)}/${race.laps}`;
 
-    const total = race.course.checkpoints.length;
     // A cube opening is not "gate 4": the number would count checkpoints while
     // the blocks beside a gate count gates, and the two stopped agreeing when
     // the cubes went into the order. Say what the next thing actually is.
-    const label = race.checkpointLabel(race.next);
-    this.next.textContent =
-      race.state === 'finished' ? 'FINISHED' : `${label}  ${race.next + 1}/${total}`;
+    this.next.textContent = race.state === 'finished' ? 'FINISHED' : nextText(race, sim);
 
     const done = race.completed[race.completed.length - 1];
     this.last.textContent = done ? `LAST ${fmt(done.time)}${done.invalid ? ' ✗' : ''}` : '';
 
     this.renderSummary(race);
+  }
+
+  /**
+   * On a long route, while the next arrow (`ahead`) is out of the picture: the way
+   * to turn for it. In a race always; cruising, only on the ground, where the camera
+   * looks up at the sky. In the air it would nag whoever has gone off to look round.
+   */
+  private guide(race: Race, sim: FlightSim, lens?: { tiltDeg: number; fovDeg: number; aspect: number }, ahead?: Checkpoint): void {
+    const p = this.pointer;
+    const cp = ahead && (race.state === 'running' || sim.telemetry.onGround) ? ahead : null;
+    const s = cp && lens ? sight(sim, cp, lens.tiltDeg, lens.fovDeg, lens.aspect) : null;
+    p.style.display = s && !s.seen ? '' : 'none';
+    if (s && !s.seen) p.style.transform = `translate(-50%, -50%) rotate(${s.way.toFixed(3)}rad) translateY(${(-0.38 * this.root.clientHeight).toFixed(0)}px)`;
   }
 
   /** How long the finish summary stays up, seconds. */

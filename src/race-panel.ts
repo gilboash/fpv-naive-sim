@@ -32,6 +32,7 @@ export class RacePanel {
    * standing there. Set by the owner whenever the track changes.
    */
   private courseAvailable = false;
+  private lapsElsewhere = raceVibesCourse.defaultLaps;
   private startBtn: HTMLButtonElement;
   private lapsInput: HTMLInputElement;
   private live: HTMLElement;
@@ -86,10 +87,14 @@ export class RacePanel {
   setCourse(course: Course | null): void {
     this.courseAvailable = course !== null;
     if (course && course !== this.race.course) {
-      const laps = this.race.laps;
+      // The pilot's lap count goes from map to map, except to a long route, where
+      // once round is ten minutes; it comes back on leaving.
+      const laps = this.race.course.route ? this.lapsElsewhere : this.race.laps;
+      this.lapsElsewhere = laps;
       this.race.reset();
       this.race.course = course;
-      this.race.laps = laps;
+      this.race.laps = course.route ? course.defaultLaps : laps;
+      this.lapsInput.value = String(this.race.laps);
       this.results.innerHTML = '';
     }
     if (!course && this.race.state !== 'idle') this.race.reset();

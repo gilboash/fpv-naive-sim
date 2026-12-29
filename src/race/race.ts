@@ -144,6 +144,12 @@ export class Race {
     return this.course.checkpoints[this.next] ?? null;
   }
 
+  /** The next few in order, for a route's arrows. Not for the tick: it allocates. */
+  ahead(count: number): Checkpoint[] {
+    const c = this.course.checkpoints;
+    return Array.from({ length: Math.min(count, c.length) }, (_, i) => c[(this.next + i) % c.length]!);
+  }
+
   /** Arm the race. The clock starts after the countdown. */
   start(seconds = 3): void {
     this.reset();
@@ -213,7 +219,8 @@ export class Race {
     }
 
     const cp = this.course.checkpoints[this.next];
-    if (cp) {
+    if (cp && this.course.route) this.follow(n, e);
+    else if (cp) {
       const hit = cp.kind === 'gate' ? this.testGate(cp, n, e, u) : this.testFlag(cp, n, e);
       if (hit !== null) this.reach(hit);
     }
@@ -293,6 +300,30 @@ export class Race {
     if (Math.abs(across) > flag.passWidth) return null;
 
     return this.time - (1 - f) * this.lastDt;
+  }
+
+  /** How many arrows a corner may be cut by. */
+  private static readonly CUT = 2;
+  /**
+   * A long route is there to show the way, not to catch anyone out: near enough to
+   * the next arrow counts, and so does near enough to one just after it, with the
+   * ones between taken as passed. Not before the first, which starts the clock.
+   */
+  private follow(n: number, e: number): void {
+    const c = this.course.checkpoints;
+    const cut = this.holeShot === null || this.next === 0 ? 0 : Race.CUT;
+    for (let k = 0; k <= cut; k++) {
+      const i = (this.next + k) % c.length;
+      const cp = c[i]!;
+      const r = cp.kind === 'gate' ? (cp.within ?? 0) : 0;
+      const dn = n - cp.north;
+      const de = e - cp.east;
+      if (dn * dn + de * de <= r * r) {
+        for (let j = 0; j <= k && this.state === 'running'; j++) this.reach(this.time);
+        return;
+      }
+      if (i === 0) return; // the line ends the lap: nothing is cut across it
+    }
   }
 
   private reach(at: number): void {

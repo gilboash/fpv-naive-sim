@@ -13,6 +13,7 @@ import { Renderer } from '../render/renderer.ts';
 import type { Track } from '../render/track.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import { fmt } from '../race-panel.ts';
+import { nextText, routeArrows } from '../race/guide.ts';
 import type { FlightTape, ReplayRun } from './tape.ts';
 import type { StickInput } from '../flight/sim.ts';
 
@@ -36,6 +37,7 @@ export class ReplayView {
   readonly renderer: Renderer;
   private loaded: unknown = null;
   private obstacles: Obstacle[] = [];
+  private arrows = true;
 
   constructor(width = 1280, height = 720) {
     this.width = width;
@@ -59,6 +61,7 @@ export class ReplayView {
       this.obstacles = this.renderer.loadTrack(tape.track as Track);
       this.loaded = tape.track;
     }
+    this.arrows = tape.view.arrows !== false;
     this.renderer.camera.fovDeg = tape.view.fovDeg;
     this.renderer.camera.tiltDeg = tape.view.tiltDeg;
     this.renderer.motionBlur.shutterMs = tape.view.shutterMs;
@@ -68,7 +71,12 @@ export class ReplayView {
   /** Draw the state the run is in now. */
   draw(run: ReplayRun): void {
     const { sim, race } = run;
-    this.renderer.setNextCheckpoint(race.state === 'running' ? race.activeCheckpoint : null);
+    const on = race.state === 'running';
+    if (race.course.route) {
+      const land = this.obstacles.find((o) => o.kind === 'terrain');
+      const arrows = this.arrows ? routeArrows(race.course, race, sim, land?.size ?? 0) : [];
+      this.renderer.setNextCheckpoint(arrows[0] ?? null, arrows);
+    } else this.renderer.setNextCheckpoint(on ? race.activeCheckpoint : null);
     this.renderer.render(sim);
     const c = this.ctx;
     const W = this.width;
@@ -112,9 +120,7 @@ export class ReplayView {
       y += 50 * u;
       text(`LAP ${Math.min(race.lap + 1, race.laps)}/${race.laps}`, 22 * u, y, 20, '#f4b400', 700);
       y += 25 * u;
-      const total = race.course.checkpoints.length;
-      const label = race.checkpointLabel(race.next);
-      text(race.state === 'finished' ? 'FINISHED' : `${label}  ${race.next + 1}/${total}`, 22 * u, y, 18, '#35e07a', 700);
+      text(race.state === 'finished' ? 'FINISHED' : nextText(race, sim), 22 * u, y, 18, '#35e07a', 700);
       y += 23 * u;
       const done = race.completed[race.completed.length - 1];
       if (done) text(`LAST ${fmt(done.time)}${done.invalid ? ' ✗' : ''}`, 22 * u, y, 17, '#dbe3ee', 500);

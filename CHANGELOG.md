@@ -5,6 +5,21 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.8.1 (2026-12-29)
+
+- **Long range has a route to follow.** Small arrows lead along the valley, 17.6 km
+  round, each leaning the way it turns next. They are there as soon as the map loads;
+  the **Arrows** switch under the picture, which only appears on a map with a route,
+  hides them for a clean view and is remembered. An arrow is gone before you get to it.
+- **START RACE times it:** once round, about ten minutes, with the place and the
+  distance to the next arrow on screen. It is forgiving: passing within 170 m counts, at
+  any height, and cutting a corner carries on from the arrow you reach.
+- **Long range is where a first visit starts.** If it once brought a phone's browser
+  down, the next visit opens on Race vibes instead and stays there until you pick
+  another map.
+- **The sim remembers your map again.** Since September every reload had gone back to
+  Race vibes, whatever you had picked.
+
 ## 1.8.0 (2026-12-29)
 
 - **Long range**, a new map for cruising and mountain surfing: 8 km of country

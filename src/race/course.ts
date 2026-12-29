@@ -45,6 +45,12 @@ export interface Gate {
    * base. Imported tracks have these; a gate without one is numbered.
    */
   label?: string;
+  /**
+   * A point on a long route rather than an opening: it counts from this many
+   * metres away, at any height and from any side. Nothing is there to fly
+   * through, only an arrow to follow.
+   */
+  within?: number;
 }
 
 /**
@@ -95,6 +101,11 @@ export interface Course {
   start: { north: number; east: number; yawDeg: number };
   checkpoints: Checkpoint[];
   defaultLaps: number;
+  /**
+   * A long way round rather than a track: once round is a race, arrows in the
+   * air show the way, and the screen says how far the next one is.
+   */
+  route?: boolean;
 }
 
 /**
