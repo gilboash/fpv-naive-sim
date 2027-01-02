@@ -2012,6 +2012,41 @@ Agreed over a flyable mockup first. `src/touch-sticks.ts` (DOM), `src/touch-math
 - Buttons act on `pointerdown`: with a thumb on each stick, iOS makes no click from
   a third finger. The ✕ acts on `pointerup`, so the lift does not hit the page.
 
+## Lag, and when a frame is drawn (2027-01-01, web 1.8.2)
+
+A pilot on a PC said the sim was "a bit laggy". The stick path was never the problem (a
+frame is drawn from a stick reading under 1 ms old, and the page uses under 20% of a
+core); **the wait after drawing was**, and it comes in two kinds:
+
+- **A chip that cannot keep up gets a queue.** Browsers let about three frames wait, and a
+  queue once formed stays, even at 60 fps. `FramePacer` (`src/render/frame-pacer.ts`)
+  fences each frame, predicts when the chip will be free, and owes the frame until 10 ms
+  before that; the tick then draws it. **On the Optiplex (Windows 11, UHD 630, 1080p,
+  blur medium), old against new: Race vibes 155 -> 37 ms at 42.0 -> 41.5 fps, Long range
+  197 -> 48 ms at 33.2 -> 31.4 fps (-5% +- 3, other runs -2% +- 3).** Nothing changes on
+  a chip that keeps up, checked up to a pretend 250 Hz.
+- **The browser's own stages can start a frame behind and never catch up**: 34 ms instead
+  of 17 in 3 of 10 loads on the Mac, 40 instead of 22 in 3 of 6 on the Optiplex. Nothing in
+  the page can see it, but skipping four frames clears it every time. `SceneView.breathe()`,
+  on arming and resetting, when the picture stands still.
+- **The Mac hid two costs that Windows showed.** Handing frames over only 4 ms early lost 6%
+  of them, and text changing between pictures made the browser put the page together again.
+  So text waits for a new picture (`takeFresh`), at most 100 ms. Only the text: `follow()`
+  in main.ts stays at 30 Hz, because "last gate passed" and the sound come from it, and the
+  browser check failed when it did not.
+- `scene.frame()` is for the page's loop; `scene.render()` still draws at once, which the
+  checks rely on. Playwright's Firefox and WebKit were tried too, with the first version:
+  same frame rate, asking the chip costs at most 1.5% of the main thread.
+- **Testing on the Optiplex:** a browser started over ssh has no graphics card (no WebGL).
+  Start headless Chrome by a one-off scheduled task with an Interactive logon, forward its
+  debugging port and the dev server over ssh, and use `ATTACH=`. Delete the task and the
+  profile afterwards. The box converts video all day, so compare old and new by alternating
+  them within one page load, many times; separate loads differ by more than the effect.
+- **Measure with `tools/frame-lag.mjs`** (`HEADED=1` for a real window), several loads in
+  mixed order. `alpha: false` looked like a whole refresh gained until it was repeated; it
+  was the random start above. No gain was measured from `antialias`, `alpha` or
+  `desynchronized`, so the context is as it was.
+
 ## Web releases (2026-11-13)
 
 The web sim has release numbers from 1.0.0: `version` in `package.json`, injected as

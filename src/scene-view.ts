@@ -690,6 +690,58 @@ export class SceneView {
     this.renderer?.setNextCheckpoint(cp, ahead);
   }
 
+  /** A frame was due and the graphics chip was still busy; see FramePacer. */
+  private owed = false;
+
+  /**
+   * Skip the next few frames, for a moment when nothing on the picture moves.
+   *
+   * The browser's own stages can start out a frame or two behind (3 page loads in 10,
+   * in a real window) and, given a new picture at every refresh, never catch up: 34 ms
+   * from stick to screen instead of 17, for good. It cannot be seen from in here, but
+   * a pause this short clears it every time.
+   */
+  breathe(): void {
+    this.resting = 4;
+  }
+  private resting = 0;
+
+  /** A frame is due. Draws it, or owes it while the chip has others waiting. */
+  frame(): void {
+    const pacer = this.renderer?.pacer;
+    if (!pacer) return;
+    if (this.resting > 0) {
+      this.resting--;
+      this.owed = false;
+      return;
+    }
+    const now = performance.now();
+    this.owed = !pacer.ready(now);
+    if (this.owed) return;
+    this.render();
+    pacer.drew(now);
+    this.fresh = true;
+  }
+
+  private fresh = false;
+  /**
+   * Is there a new picture since this was last asked? Text over the picture should wait
+   * for one: changing it on its own makes the browser put the whole page together again,
+   * which a slow chip does instead of drawing.
+   */
+  takeFresh(): boolean {
+    const was = this.fresh || !this.renderer;
+    this.fresh = false;
+    return was;
+  }
+
+  /** Once a tick, between frames: draws the one owed as soon as there is room. */
+  betweenFrames(): void {
+    if (this.owed) this.frame();
+    else this.renderer?.pacer.collect(performance.now());
+  }
+
+  /** Draw now, whatever else is waiting. */
   render(): void {
     if (!this.renderer) return;
     this.renderer.render(this.sim);

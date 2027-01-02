@@ -38,6 +38,7 @@ import { checkTrack } from '../src/render/track-check.ts';
 // Only the example strings; localStorage is touched inside functions, not here.
 import { EXAMPLE_FREESTYLE, EXAMPLE_RACE } from '../src/user-tracks.ts';
 import { buildGateMarker } from '../src/render/renderer.ts';
+import { FramePacer } from '../src/render/frame-pacer.ts';
 import { MeshBuilder } from '../src/render/mesh.ts';
 import type { Obstacle } from '../src/flight/collision.ts';
 import { fromEuler, rotateBodyToWorld, DEG as DEG_TO_RAD } from '../src/flight/math.ts';
@@ -3146,6 +3147,90 @@ section('Long range: ground that is not flat');
     b.step(sticks({ throttle: 0.12, roll: 0.02 }));
   }
   ok('a snapshot flies on identically here too', firstDifference(snapshot(a), snapshot(b)) === null, 'clock and all');
+}
+
+// ---------------------------------------------------------------- frame pacing
+{
+  console.log('\nFrame pacing: a graphics chip that cannot keep up must not queue frames');
+
+  /**
+   * A pretend chip that takes `busy` ms a frame, and learns of each `tell` ms late,
+   * under a screen refreshing every `every` ms. `paced` is how main.ts and SceneView
+   * use the pacer; otherwise every refresh draws, up to the three frames a browser
+   * lets wait. Age is from drawing a frame (so from the stick) to its being done.
+   */
+  const fly = (busy: number | ((n: number) => number), every: number, paced: boolean, tell = 3): { frames: number; age: number; worst: number } => {
+    let now = 0;
+    let free = 0;
+    let n = 0;
+    const out = new Set<number>();
+    const ages: number[] = [];
+    const draw = (): number => {
+      free = Math.max(free, now) + (typeof busy === 'number' ? busy : busy(n));
+      n++;
+      if (now > 1000) ages.push(free - now);
+      return free + tell;
+    };
+    const pacer = new FramePacer<number>({
+      put: () => { const s = lastFence; out.add(s); return s; },
+      passed: (s) => now >= s,
+      drop: (s) => { out.delete(s); },
+    });
+    let lastFence = 0;
+    let owed = false;
+    let due = every;
+    const waiting: number[] = [];
+    const frame = (): void => {
+      owed = !pacer.ready(now);
+      if (owed) return;
+      lastFence = draw();
+      pacer.drew(now);
+    };
+    for (; now < 11000; now++) {
+      while (waiting.length && waiting[0]! <= now) waiting.shift();
+      if (now >= due) {
+        due += every;
+        if (paced) frame();
+        else if (waiting.length < 3) waiting.push(draw());
+      } else if (paced) {
+        if (owed) frame();
+        else pacer.collect(now);
+      }
+    }
+    ages.sort((a, b) => a - b);
+    return { frames: ages.length, age: ages[ages.length >> 1]!, worst: ages[Math.floor(ages.length * 0.99)]! };
+  };
+  const both = (busy: number | ((n: number) => number), every: number): string => {
+    const a = fly(busy, every, false);
+    const b = fly(busy, every, true);
+    return `${a.age.toFixed(0)} -> ${b.age.toFixed(0)} ms, ${a.frames} -> ${b.frames} frames`;
+  };
+  const T60 = 1000 / 60;
+
+  for (const [busy, every, what] of [[5, T60, '60 Hz'], [12, T60, '60 Hz, nearly full'], [3, 1000 / 144, '144 Hz'], [2, 1000 / 240, '240 Hz']] as const) {
+    const a = fly(busy, every, false);
+    const b = fly(busy, every, true);
+    ok(`${what}: a chip that keeps up draws every frame, as without it`, b.frames >= a.frames * 0.995 && b.age <= a.age + 0.5, both(busy, every));
+  }
+  for (const busy of [20, 27, 45, 80]) {
+    const a = fly(busy, T60, false);
+    const b = fly(busy, T60, true);
+    ok(`${busy} ms a frame at 60 Hz: as many frames, each far fresher`, b.frames >= a.frames * 0.97 && b.age < busy + 12 && b.age < a.age * 0.65, both(busy, T60));
+  }
+  // Windows takes longer to say that a frame is done.
+  const [told, slow] = [fly(25, T60, false, 8), fly(25, T60, true, 8)];
+  ok('and no fewer when word of a finished frame comes late', slow.frames >= told.frames * 0.98 && slow.age < told.age * 0.65, `${told.age.toFixed(0)} -> ${slow.age.toFixed(0)} ms, ${told.frames} -> ${slow.frames} frames`);
+  // One slow frame (a shader compiling) must not hold back the ones after it.
+  const hiccup = (n: number): number => (n % 200 === 199 ? 120 : 6);
+  ok('a hiccup costs itself and no more', fly(hiccup, T60, true).frames >= fly(hiccup, T60, false).frames - 4 && fly(hiccup, T60, true).age <= 7, both(hiccup, T60));
+
+  // A browser that stops telling must not stop the picture.
+  let t = 0;
+  let fence = 0;
+  let drawn = 0;
+  const quiet = new FramePacer<number>({ put: () => (fence = t + 20), passed: (f) => t < 2000 && t >= f, drop: () => {} });
+  for (; t < 12000; t += 16) if (quiet.ready(t)) { quiet.drew(t); if (t >= 2000) drawn++; }
+  ok('a chip that stops answering is not waited for', drawn >= 560, `${drawn} of 625 frames`);
 }
 
 // ------------------------------------------------------------------ report

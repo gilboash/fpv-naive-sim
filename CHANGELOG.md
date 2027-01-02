@@ -5,6 +5,18 @@ header of `/web` and on the front page, and sent with each session report. Bump 
 and add an entry here whenever what is deployed changes. The radio app, NacoSim,
 has its own numbers and changelog in `edgetx/CHANGELOG.md`.
 
+## 1.8.2 (2027-01-02)
+
+- **Less lag on computers with modest graphics.** When the graphics chip could not quite
+  keep up, the browser kept a line of pictures waiting, so the one on screen could be a
+  tenth to a quarter of a second behind the sticks, even at a steady 60 frames a second.
+  A picture is now drawn only when the chip is ready for it, from the newest stick
+  position. On an ordinary office PC (Intel UHD 630) the picture went from about 0.15 to
+  0.2 seconds behind the sticks to under 0.05. Nothing looks different, and the frame rate
+  is the same to within a few percent.
+- **One refresh less for some visits on any computer.** The browser sometimes started out
+  a frame behind and stayed there. Arming or resetting now clears that.
+
 ## 1.8.1 (2026-12-29)
 
 - **Long range has a route to follow.** Small arrows lead along the valley, 17.6 km

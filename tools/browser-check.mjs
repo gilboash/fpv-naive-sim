@@ -881,6 +881,43 @@ const main = async () => {
     );
   }
 
+  // When frames are drawn (src/render/frame-pacer.ts). The pacing itself is checked
+  // against a pretend chip in flight-check; this is the wiring, in one go so the
+  // page's own loop cannot get in between.
+  const paced = await evaluate(`(() => {
+    const { scene, flight } = globalThis.__fpvsim;
+    if (!scene.available) return null;
+    const pacer = scene.renderer.pacer;
+    const { ready } = pacer;
+    const drawn = [];
+    let n = 0;
+    scene.render = () => { n++; };
+    const count = (f) => { n = 0; f(); return n; };
+    try {
+      pacer.ready = () => true;
+      for (let i = 0; i < 8; i++) scene.frame();
+      const free = count(() => { scene.frame(); scene.betweenFrames(); scene.betweenFrames(); });
+      pacer.ready = () => false;
+      scene.takeFresh();
+      const busy = count(() => { scene.frame(); scene.betweenFrames(); });
+      const stale = scene.takeFresh();
+      pacer.ready = () => true;
+      const owed = count(() => { scene.betweenFrames(); scene.betweenFrames(); });
+      const fresh = [scene.takeFresh(), scene.takeFresh()];
+      const rest = (hook) => { hook(); for (let i = 0; i < 7; i++) drawn.push(count(() => { scene.frame(); scene.betweenFrames(); })); return drawn.splice(0).join(''); };
+      return { free, busy, owed, stale, fresh, armed: rest(() => flight.onArmed()), reset: rest(() => flight.onReset()) };
+    } finally {
+      pacer.ready = ready;
+      delete scene.render;
+    }
+  })()`);
+  if (paced) {
+    check('a frame is drawn once when the graphics chip is free', paced.free === 1, `${paced.free}`);
+    check('held back while it is busy, then drawn once between frames', paced.busy === 0 && paced.owed === 1, `${paced.busy}, then ${paced.owed}`);
+    check('the text over the picture can tell a new one from none', paced.stale === false && paced.fresh[0] === true && paced.fresh[1] === false, `${paced.stale}, then ${paced.fresh}`);
+    check('arming and resetting skip four frames, no more', paced.armed === '0000111' && paced.reset === '0000111', `${paced.armed}, ${paced.reset}`);
+  }
+
   // Motion blur. Judged on pixels: sharpness is the summed difference between
   // neighbouring pixels, and each blurred frame is compared with the same pose
   // unblurred, so the scene's own content cancels out.

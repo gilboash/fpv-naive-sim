@@ -33,6 +33,7 @@ import { AuxControl } from './aux-control.ts';
 import { Tabs } from './tabs.ts';
 import { clearStored, describeStored } from './reset-all.ts';
 import { RacePanel } from './race-panel.ts';
+import type { Checkpoint } from './race/course.ts';
 import { routeArrows } from './race/guide.ts';
 import { applyRates, AXIS_ROLL, AXIS_PITCH, AXIS_YAW } from './flight/rates.ts';
 import { SceneView } from './scene-view.ts';
@@ -98,6 +99,7 @@ worker.onmessage = (e: MessageEvent<TickMsg | ReadyMsg>) => {
     return;
   }
   onTick(msg.fired, msg.scheduled);
+  if (tabs.visible('fly')) scene.betweenFrames();
 };
 
 /**
@@ -179,10 +181,12 @@ if (!scene.building) telemetry.noteMap(scene.track.name);
 // the reset modes is in force.
 flight.onReset = () => {
   scene.reset();
+  scene.breathe();
   racePanel.race.invalidateLap();
 };
 flight.onArmed = () => {
   hasArmed = true;
+  scene.breathe(); // standing on the ground, about to fly
 };
 
 /**
@@ -713,36 +717,12 @@ function renderNotice(isolated: boolean): void {
   box.hidden = html.length === 0;
 }
 
-function render(tNow: number): void {
-  requestAnimationFrame(render);
-  run?.recordFrame(tNow);
+let lastText = 0;
+/** A long route's next few arrows, when they are being shown. */
+let arrows: Checkpoint[] = [];
 
-  // The 3D view draws every frame; the text panels do not need to, and
-  // rebuilding their DOM at display rate would cost more than the scene does.
-  // Only the visible tab draws. The physics is unaffected either way — it runs
-  // on the worker ticker, so the quad keeps flying while you are in Settings.
-  if (tabs.visible('fly')) scene.render();
-  // The quad model draws every frame too: a prop stepped at 30 Hz strobes.
-  if (tabs.visible('instruments')) {
-    // The pilot's own rate curve drives the model, so the stick check verifies
-    // the rates as well as the channel directions.
-    flight.renderQuad(
-      commands,
-      [
-        applyRates(flight.sim.rates, AXIS_ROLL, commands.roll),
-        applyRates(flight.sim.rates, AXIS_PITCH, commands.pitch),
-        applyRates(flight.sim.rates, AXIS_YAW, commands.yaw),
-      ],
-      tNow,
-    );
-  }
-
-  if (tNow - lastRender < 33) return; // 30 Hz is plenty for text
-  lastRender = tNow;
-
-  flight.render();
-  racePanel.render();
-  replays.renderStatus();
+/** Sound, and where the race has got to: everything at 30 Hz that is not text. */
+function follow(): void {
   // Sound follows the flight rather than the tab: the quad keeps flying while
   // you are in Settings, so it keeps making noise there. Costs one property
   // check per frame when it is off.
@@ -758,7 +738,7 @@ function render(tNow: number): void {
   const active = racePanel.race.state === 'running' ? racePanel.race.activeCheckpoint : null;
   // A long route has arrows instead, racing or cruising, for as long as they are wanted.
   const route = scene.track.course?.route && !scene.building ? scene.track.course : null;
-  const arrows = route && scene.arrows ? routeArrows(route, racePanel.race, flight.sim, scene.mountains?.size ?? 0) : [];
+  arrows = route && scene.arrows ? routeArrows(route, racePanel.race, flight.sim, scene.mountains?.size ?? 0) : [];
   if (route) {
     scene.setNextCheckpoint(arrows[0] ?? null, arrows);
   } else scene.setNextCheckpoint(active);
@@ -772,6 +752,46 @@ function render(tNow: number): void {
       : null;
     scene.setLastPassed(last, active);
   }
+}
+
+function render(tNow: number): void {
+  requestAnimationFrame(render);
+  run?.recordFrame(tNow);
+
+  // The 3D view draws every frame; the text panels do not need to, and
+  // rebuilding their DOM at display rate would cost more than the scene does.
+  // Only the visible tab draws. The physics is unaffected either way — it runs
+  // on the worker ticker, so the quad keeps flying while you are in Settings.
+  const flying = tabs.visible('fly');
+  if (flying) scene.frame();
+  const fresh = !flying || scene.takeFresh();
+  // The quad model draws every frame too: a prop stepped at 30 Hz strobes.
+  if (tabs.visible('instruments')) {
+    // The pilot's own rate curve drives the model, so the stick check verifies
+    // the rates as well as the channel directions.
+    flight.renderQuad(
+      commands,
+      [
+        applyRates(flight.sim.rates, AXIS_ROLL, commands.roll),
+        applyRates(flight.sim.rates, AXIS_PITCH, commands.pitch),
+        applyRates(flight.sim.rates, AXIS_YAW, commands.yaw),
+      ],
+      tNow,
+    );
+  }
+
+  // 30 Hz is plenty for both of these. The text also goes with a new picture when those
+  // are slow to come; what the sim itself depends on does not wait for that.
+  if (tNow - lastRender >= 33) {
+    lastRender = tNow;
+    follow();
+  }
+  if (tNow - lastText < (fresh ? 33 : 100)) return;
+  lastText = tNow;
+
+  flight.render();
+  racePanel.render();
+  replays.renderStatus();
   scene.osd.render(racePanel.race, flight.sim, crashRecover, scene.lens, arrows[0]);
   touch?.render(mapping.mode, poller.connected);
   if (tabs.visible('fly')) scene.updateSticks(commands, mapping.mode);

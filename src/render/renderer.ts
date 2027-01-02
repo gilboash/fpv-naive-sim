@@ -25,6 +25,7 @@ import { MeshBuilder, FLOATS_PER_VERTEX, type MeshData } from './mesh.ts';
 import { invert, mat4, multiply, perspective, viewFromBasis, type Mat4 } from './mat4.ts';
 import type { Track } from './track.ts';
 import { TerrainView } from './terrain-view.ts';
+import { FramePacer, glFences } from './frame-pacer.ts';
 import type { Obstacle } from '../flight/collision.ts';
 import type { Checkpoint, Flag, Gate } from '../race/course.ts';
 import { planeAxes } from '../race/race.ts';
@@ -346,6 +347,8 @@ export class Renderer {
   lastFrameBlurred = false;
 
   private gl: WebGL2RenderingContext;
+  /** For a live view: when to draw the next frame. render() itself always draws. */
+  readonly pacer: FramePacer<WebGLSync>;
   private program: WebGLProgram;
   private uViewProj: WebGLUniformLocation;
   private uCamPos: WebGLUniformLocation;
@@ -424,6 +427,7 @@ export class Renderer {
     const gl = canvas.getContext('webgl2', { antialias: true, depth: true, preserveDrawingBuffer: opts.keepFrame === true });
     if (!gl) throw new Error('WebGL2 is not available');
     this.gl = gl;
+    this.pacer = new FramePacer(glFences(gl));
 
     const prog = gl.createProgram();
     if (!prog) throw new Error('could not create program');
